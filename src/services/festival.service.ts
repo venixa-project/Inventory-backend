@@ -17,15 +17,18 @@ export class FestivalService {
   public static getPlans(tenantId: string): FestivalPlan[] {
     let festivals: FestivalPlan[] = db.get('festivals') || [];
 
-    // Filter by tenant
-    let filtered = festivals.filter((f) => !f.tenantId || f.tenantId === tenantId || tenantId === 'ALL');
+    // Filter strictly by tenant
+    let filtered =
+      tenantId === 'ALL'
+        ? festivals
+        : festivals.filter((f) => f.tenantId === tenantId);
 
-    if (filtered.length === 0) {
-      // Seed default seasonal plans if none exist
+    if (filtered.length === 0 && tenantId === 'CLI-1001') {
+      // Seed default seasonal plans only for the primary demo store CLI-1001
       const defaultPlans: FestivalPlan[] = [
         {
           id: 'fest-navratri-2026',
-          tenantId: tenantId === 'ALL' ? 'CLI-1001' : tenantId,
+          tenantId: 'CLI-1001',
           name: 'Navratri & Dussehra Mahotsav',
           description: '9-day festive surge for pooja samagri, akhand deepam, havan herbs, ghee & camphor',
           approxDate: '2026-10-11',
@@ -41,7 +44,7 @@ export class FestivalService {
         },
         {
           id: 'fest-diwali-2026',
-          tenantId: tenantId === 'ALL' ? 'CLI-1001' : tenantId,
+          tenantId: 'CLI-1001',
           name: 'Diwali & Dhanteras Grand Festive',
           description: 'Peak annual surge for brass diyas, pure cow ghee, camphor, incense & gift hampers',
           approxDate: '2026-11-08',
@@ -57,7 +60,7 @@ export class FestivalService {
         },
         {
           id: 'fest-karthika-2026',
-          tenantId: tenantId === 'ALL' ? 'CLI-1001' : tenantId,
+          tenantId: 'CLI-1001',
           name: 'Karthika Masam Deepotsavam',
           description: 'Month-long demand for sesame oil, cow ghee, wicks, 365 wicks & clay deepams',
           approxDate: '2026-11-20',
@@ -73,7 +76,7 @@ export class FestivalService {
         },
         {
           id: 'fest-ganesh-2026',
-          tenantId: tenantId === 'ALL' ? 'CLI-1001' : tenantId,
+          tenantId: 'CLI-1001',
           name: 'Ganesh Chaturthi Utsav',
           description: 'Clay Ganesha essentials, modak samagri, red vastram, dharba & floral scents',
           approxDate: '2026-09-14',
@@ -109,8 +112,8 @@ export class FestivalService {
   public static createPlan(tenantId: string, data: Partial<FestivalPlan>): FestivalPlan {
     const festivals: FestivalPlan[] = db.get('festivals') || [];
     const newPlan: FestivalPlan = {
-      id: `fest-${Date.now().toString().slice(-6)}`,
-      tenantId: tenantId === 'ALL' ? 'CLI-1001' : tenantId,
+      id: `fest-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+      tenantId,
       name: data.name || 'New Festive Season',
       description: data.description || '',
       startDate: data.startDate || new Date().toISOString().split('T')[0],
@@ -642,9 +645,10 @@ Schema: [{"id":"rec-1","category":"procurement","title":"Short Title","metricHig
       throw new AppError('No stock shortages detected for selected items.', 400);
     }
 
-    // Default supplier if not specified
+    // Default supplier for this tenant if not specified
     const suppliers: any[] = db.get('suppliers') || [];
-    const defaultSupplier = suppliers[0] || {
+    const tenantSuppliers = tenantId === 'ALL' ? suppliers : suppliers.filter((s) => s.tenantId === tenantId);
+    const defaultSupplier = tenantSuppliers[0] || suppliers[0] || {
       id: 'sup-default-pooja',
       name: 'Vedic Wholesale Suppliers Pvt Ltd',
     };
@@ -652,6 +656,7 @@ Schema: [{"id":"rec-1","category":"procurement","title":"Short Title","metricHig
 
     const linesToOrder = itemsToOrder.map((d) => ({
       itemId: d.itemId,
+      itemName: d.name,
       name: d.name,
       qty: d.suggestedPurchaseQty,
       costPrice: d.costPrice,
@@ -662,13 +667,14 @@ Schema: [{"id":"rec-1","category":"procurement","title":"Short Title","metricHig
 
     const createdPO = SupplierService.createPO(tenantId, {
       supplierId: targetSupplierId,
+      supplierName: defaultSupplier.name,
       lines: linesToOrder,
       notes: params.notes || `Seasonal Buffer PO for ${forecast.festival.name}`,
       paymentStatus: 'Due',
       paymentMode: 'Credit',
       stockInwarded: false,
       totalAmount: totalOrderCost,
-    });
+    } as any);
 
     return {
       po: createdPO,

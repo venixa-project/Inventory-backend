@@ -25,14 +25,15 @@ export class AuthService {
     if (isPostgresActive()) {
       try {
         const pool = getPostgresPool();
+        const pgPhoneParam = cleanDigits.length >= 10 ? cleanDigits.slice(-10) : clean;
         const pgRes = await pool.query(
           `SELECT * FROM users 
            WHERE LOWER(email) = $1 
               OR LOWER(username) = $1 
               OR REPLACE(phone, ' ', '') = $2
-              OR phone LIKE '%' || $2
+              OR ($3 = true AND REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g') LIKE '%' || $2)
            LIMIT 1`,
-          [clean, cleanDigits.length >= 10 ? cleanDigits.slice(-10) : clean]
+          [clean, pgPhoneParam, cleanDigits.length >= 10]
         );
         if (pgRes.rows.length > 0) {
           const r = pgRes.rows[0];
@@ -64,9 +65,9 @@ export class AuthService {
              WHERE LOWER(email) = $1 
                 OR LOWER(username) = $1 
                 OR REPLACE(phone, ' ', '') = $2
-                OR phone LIKE '%' || $2
+                OR ($3 = true AND REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g') LIKE '%' || $2)
              LIMIT 1`,
-            [clean, cleanDigits.length >= 10 ? cleanDigits.slice(-10) : clean]
+            [clean, pgPhoneParam, cleanDigits.length >= 10]
           );
           if (clientRes.rows.length > 0) {
             const c = clientRes.rows[0];
@@ -134,7 +135,9 @@ export class AuthService {
     // Common master passwords supported for seamless demo/testing + user's own password
     const COMMON_MASTER_PASSWORDS = ['Venixa@123', 'Admin@1234', 'Owner@1234', 'Staff@1234', '123456'];
     const isCommonMatch = COMMON_MASTER_PASSWORDS.includes(password.trim());
-    const isHashMatch = await bcrypt.compare(password, user.passwordHash).catch(() => false);
+    const isHashMatch =
+      (await bcrypt.compare(password, user.passwordHash).catch(() => false)) ||
+      (await bcrypt.compare(password.trim(), user.passwordHash).catch(() => false));
 
     if (!isCommonMatch && !isHashMatch) {
       throw new AppError('Invalid email/mobile or password credentials.', 401);
@@ -321,6 +324,51 @@ export class AuthService {
 
     users.push(newUser);
     db.set('users', users);
+
+    // Sync to Postgres when active so login finds newly created store immediately
+    if (isPostgresActive()) {
+      try {
+        const pool = getPostgresPool();
+        await pool.query(
+          `INSERT INTO client_tenants (id, business_name, owner_name, email, phone, city, state, address, business_type, license_tier, status, created_at, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NOW(),NOW())
+           ON CONFLICT (id) DO NOTHING`,
+          [
+            newTenant.id,
+            newTenant.businessName,
+            newTenant.ownerName,
+            newTenant.email,
+            newTenant.phone,
+            newTenant.city,
+            newTenant.state,
+            newTenant.address,
+            newTenant.businessType,
+            newTenant.licenseTier,
+            newTenant.status,
+          ]
+        );
+        await pool.query(
+          `INSERT INTO users (id, username, name, email, phone, password_hash, role, role_id, role_name, tenant_id, is_active, created_at, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NOW(),NOW())
+           ON CONFLICT (id) DO NOTHING`,
+          [
+            newUser.id,
+            emailLower.split('@')[0],
+            newUser.name,
+            newUser.email,
+            newUser.phone,
+            newUser.passwordHash,
+            newUser.role,
+            'role-owner',
+            'Store Owner',
+            newUser.tenantId,
+            true,
+          ]
+        );
+      } catch (pgErr) {
+        console.warn('[AuthService] Postgres register sync warning:', pgErr);
+      }
+    }
 
     // 3. Pre-create default shop settings
     const shopSettingsMap = db.get('shopSettings');

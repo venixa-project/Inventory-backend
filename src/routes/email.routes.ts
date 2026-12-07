@@ -24,12 +24,14 @@ router.post('/send-upi-request', async (req: Request, res: Response) => {
       customerName = 'Valued Customer',
       orderNumber,
       amount,
-      vpa,
+      vpa = '',
       payeeName = 'Store Merchant',
       appPayUrl = '',
       notes = '',
       storeName = 'Venixa Store',
-    }: UpiEmailRequestBody = req.body;
+      subject: customSubject,
+      htmlContent: customHtmlContent,
+    }: UpiEmailRequestBody & { subject?: string; htmlContent?: string } = req.body;
 
     if (!to || !to.includes('@')) {
       return res.status(400).json({
@@ -140,6 +142,13 @@ router.post('/send-upi-request', async (req: Request, res: Response) => {
 </html>
     `;
 
+    if (!RESEND_API_KEY) {
+      return res.status(500).json({
+        success: false,
+        error: 'Email service is not configured (missing RESEND_API_KEY).',
+      });
+    }
+
     // Send using Resend API
     const resendResponse = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -150,8 +159,8 @@ router.post('/send-upi-request', async (req: Request, res: Response) => {
       body: JSON.stringify({
         from: RESEND_FROM,
         to: [to],
-        subject: `UPI Payment Request: ₹${amount.toFixed(2)} for Bill #${orderNumber}`,
-        html: htmlContent,
+        subject: customSubject || `UPI Payment Request: ₹${amount.toFixed(2)} for Bill #${orderNumber}`,
+        html: customHtmlContent || htmlContent,
       }),
     });
 

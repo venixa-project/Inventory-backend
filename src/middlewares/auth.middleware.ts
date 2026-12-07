@@ -71,7 +71,11 @@ export const authenticateToken = (
       req.user.role = activeHeaderRole;
     }
 
-    req.tenantId = req.user.role === 'product_admin' ? 'ALL' : (decoded.tenantId || (req.headers['x-tenant-id'] as string) || 'CLI-1001');
+    const headerTenant = req.headers['x-tenant-id'] as string | undefined;
+    const resolvedTenant = headerTenant || decoded.tenantId || 'CLI-1001';
+    req.tenantId = req.user.role === 'product_admin'
+      ? (headerTenant || 'ALL')
+      : (resolvedTenant === 'TENANT-POOJA-02' ? 'CLI-1001' : resolvedTenant);
     next();
   } catch (err: any) {
     return next(new AppError('Invalid or expired authentication token.', 401));

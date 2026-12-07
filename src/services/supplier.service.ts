@@ -10,11 +10,35 @@ import { AppError } from '../middlewares/error.middleware.js';
 import { ItemService } from './item.service.js';
 import { CustomerService } from './customer.service.js';
 import { PostgresSync } from '../models/postgresSync.js';
+import {
+  validateVendorName,
+  validateVendorCompanyName,
+  validateVendorPhone,
+  validateVendorGstin,
+  validateVendorEmail,
+  validateVendorBankAccount,
+  validateVendorIfsc,
+  validateVendorUpi,
+} from '../utils/vendorValidation.js';
 
 export class SupplierService {
   public static getSuppliers(tenantId: string) {
-    const suppliers = db.get('suppliers');
-    return tenantId === 'ALL' ? suppliers : suppliers.filter((s) => s.tenantId === tenantId);
+    const suppliers = db.get('suppliers') || [];
+    if (tenantId === 'ALL') return suppliers;
+    const seen = new Set<string>();
+    return suppliers.filter(
+      (s) => {
+        const matches =
+          s.tenantId === tenantId ||
+          ((tenantId === 'CLI-1001' || tenantId === 'TENANT-POOJA-02') &&
+            (s.tenantId === 'CLI-1001' || s.tenantId === 'TENANT-POOJA-02'));
+        if (!matches) return false;
+        const key = s.phone || s.name;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }
+    );
   }
 
   public static getSupplierById(tenantId: string, id: string) {
@@ -28,7 +52,60 @@ export class SupplierService {
     return sup;
   }
 
+  private static validateSupplierFields(data: Partial<Supplier>, requirePrimary: boolean) {
+    if (requirePrimary || data.name !== undefined) {
+      const nameCheck = validateVendorName(data.name || '');
+      if (!nameCheck.isValid) {
+        throw new AppError(nameCheck.message, 400);
+      }
+    }
+    if (requirePrimary || data.phone !== undefined) {
+      const phoneCheck = validateVendorPhone(data.phone || '', data.country || 'IN');
+      if (!phoneCheck.isValid) {
+        throw new AppError(phoneCheck.message, 400);
+      }
+    }
+    if (data.companyName !== undefined) {
+      const companyCheck = validateVendorCompanyName(data.companyName);
+      if (!companyCheck.isValid) {
+        throw new AppError(companyCheck.message, 400);
+      }
+    }
+    if (data.gstin !== undefined) {
+      const gstinCheck = validateVendorGstin(data.gstin, data.country || 'IN');
+      if (!gstinCheck.isValid) {
+        throw new AppError(gstinCheck.message, 400);
+      }
+    }
+    if (data.email !== undefined) {
+      const emailCheck = validateVendorEmail(data.email);
+      if (!emailCheck.isValid) {
+        throw new AppError(emailCheck.message, 400);
+      }
+    }
+    if (data.bankAccountNumber !== undefined) {
+      const bankCheck = validateVendorBankAccount(data.bankAccountNumber);
+      if (!bankCheck.isValid) {
+        throw new AppError(bankCheck.message, 400);
+      }
+    }
+    if (data.ifscCode !== undefined) {
+      const ifscCheck = validateVendorIfsc(data.ifscCode);
+      if (!ifscCheck.isValid) {
+        throw new AppError(ifscCheck.message, 400);
+      }
+    }
+    if (data.upiId !== undefined) {
+      const upiCheck = validateVendorUpi(data.upiId);
+      if (!upiCheck.isValid) {
+        throw new AppError(upiCheck.message, 400);
+      }
+    }
+  }
+
   public static createSupplier(tenantId: string, data: Omit<Supplier, 'id' | 'tenantId' | 'createdAt' | 'updatedAt'> & { id?: string; createdAt?: string }) {
+    this.validateSupplierFields(data, true);
+
     const suppliers = db.get('suppliers');
     const resolvedId = data.id || `sup-${Date.now().toString().slice(-6)}`;
 
@@ -75,6 +152,14 @@ export class SupplierService {
       updatedAt: new Date().toISOString(),
     };
 
+    this.validateSupplierFields(
+      {
+        ...updates,
+        country: updates.country ?? suppliers[index].country,
+      },
+      false
+    );
+
     suppliers[index] = updated;
     db.set('suppliers', suppliers);
     PostgresSync.syncSupplier(updated);
@@ -83,9 +168,14 @@ export class SupplierService {
 
   // Purchase Orders
   public static getPurchaseOrders(tenantId: string, supplierId?: string) {
-    let pos = db.get('purchaseOrders');
+    let pos = db.get('purchaseOrders') || [];
     if (tenantId !== 'ALL') {
-      pos = pos.filter((p) => p.tenantId === tenantId);
+      pos = pos.filter(
+        (p) =>
+          p.tenantId === tenantId ||
+          ((tenantId === 'CLI-1001' || tenantId === 'TENANT-POOJA-02') &&
+            (p.tenantId === 'CLI-1001' || p.tenantId === 'TENANT-POOJA-02'))
+      );
     }
     if (supplierId) {
       pos = pos.filter((p) => p.supplierId === supplierId);

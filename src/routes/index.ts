@@ -41,6 +41,7 @@ apiRouter.use('/items', itemRoutes);
 apiRouter.use('/billing', billingRoutes);
 apiRouter.use('/customers', customerRoutes);
 apiRouter.use('/purchases', supplierRoutes);
+apiRouter.use('/suppliers', supplierRoutes);
 apiRouter.use('/sales', salesOrderRoutes);
 apiRouter.use('/sales-returns', salesReturnRoutes);
 apiRouter.use('/cash-register', cashRegisterRoutes);

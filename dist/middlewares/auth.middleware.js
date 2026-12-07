@@ -44,7 +44,11 @@ export const authenticateToken = (req, _res, next) => {
         if (activeHeaderRole && ['product_admin', 'owner', 'staff'].includes(activeHeaderRole)) {
             req.user.role = activeHeaderRole;
         }
-        req.tenantId = req.user.role === 'product_admin' ? 'ALL' : (decoded.tenantId || req.headers['x-tenant-id'] || 'CLI-1001');
+        const headerTenant = req.headers['x-tenant-id'];
+        const resolvedTenant = headerTenant || decoded.tenantId || 'CLI-1001';
+        req.tenantId = req.user.role === 'product_admin'
+            ? (headerTenant || 'ALL')
+            : (resolvedTenant === 'TENANT-POOJA-02' ? 'CLI-1001' : resolvedTenant);
         next();
     }
     catch (err) {
