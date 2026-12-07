@@ -17,6 +17,7 @@ import userRoutes from './user.routes.js';
 import roleRoutes from './role.routes.js';
 import branchRoutes from './branch.routes.js';
 import salesReturnRoutes from './salesReturn.routes.js';
+import supportRoutes from './support.routes.js';
 
 const apiRouter = Router();
 
@@ -51,5 +52,6 @@ apiRouter.use('/festivals', festivalRoutes);
 apiRouter.use('/inventory', inventoryRoutes);
 apiRouter.use('/webhooks', webhookRoutes);
 apiRouter.use('/email', emailRoutes);
+apiRouter.use('/support', supportRoutes);
 
 export default apiRouter;

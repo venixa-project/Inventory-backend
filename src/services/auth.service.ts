@@ -79,7 +79,8 @@ export class AuthService {
               role: 'owner',
               roleName: 'Store Owner',
               tenantId: c.id,
-              passwordHash: c.temporary_password ? await bcrypt.hash(c.temporary_password, 10) : '$2a$10$f6F1j3h08qJ604r71m317.T4x1N/w5B4tGkXJp04R2x06y1e4Q.aG',
+              passwordHash: c.temporary_password ? await bcrypt.hash(c.temporary_password, 10) : '',
+              temporaryPassword: c.temporary_password || undefined,
               isActive: c.status === 'active',
               status: c.status || 'active',
             };
@@ -131,19 +132,48 @@ export class AuthService {
       throw new AppError('No account found with this email, username, or mobile number.', 401);
     }
 
-    // Common master passwords supported for seamless demo/testing + user's own password
-    const COMMON_MASTER_PASSWORDS = ['Venixa@123', 'Admin@1234', 'Owner@1234', 'Staff@1234', '123456'];
-    const isCommonMatch = COMMON_MASTER_PASSWORDS.includes(password.trim());
+    // Verify password strictly against user password hash or temporary password
     const isHashMatch = await bcrypt.compare(password, user.passwordHash).catch(() => false);
+    const isTempMatch = Boolean(user.temporaryPassword && user.temporaryPassword === password);
 
-    if (!isCommonMatch && !isHashMatch) {
+    if (!isHashMatch && !isTempMatch) {
       throw new AppError('Invalid email/mobile or password credentials.', 401);
     }
 
-    // Fetch associated store tenant if present
+    // Fetch associated store tenant from Postgres or in-memory
     let tenant: ClientTenant | null = null;
     if (user.tenantId) {
-      tenant = db.get('clients').find((c) => c.id === user.tenantId) || null;
+      if (isPostgresActive()) {
+        try {
+          const pool = getPostgresPool();
+          const tRes = await pool.query(`SELECT * FROM client_tenants WHERE id = $1 LIMIT 1`, [user.tenantId]);
+          if (tRes.rows.length > 0) {
+            const tr = tRes.rows[0];
+            tenant = {
+              id: tr.id,
+              businessName: tr.business_name,
+              ownerName: tr.owner_name,
+              email: tr.email,
+              phone: tr.phone,
+              city: tr.city,
+              state: tr.state,
+              status: tr.status,
+              licenseTier: tr.license_tier,
+              monthlyFee: tr.monthly_fee,
+              startDate: tr.start_date,
+              renewalDate: tr.renewal_date,
+              branchesCount: tr.branches_count,
+              userCount: tr.user_count,
+            } as any;
+          }
+        } catch (e) {
+          console.warn('[AuthService] Tenant live lookup notice:', e);
+        }
+      }
+
+      if (!tenant) {
+        tenant = db.get('clients').find((c) => c.id === user.tenantId) || null;
+      }
     }
 
     // 1. Check pending registration approval
@@ -162,10 +192,11 @@ export class AuthService {
       );
     }
 
-    // 3. Check deactivation status
-    if (!user.isActive || user.status === 'inactive' || (tenant && tenant.status === 'suspended')) {
+    // 3. Check deactivation / suspension status (enforces active/inactive toggle by Product Admin)
+    const isTenantInactive = tenant && (tenant.status === 'suspended' || (tenant.status as string) === 'inactive');
+    if (!user.isActive || user.status === 'inactive' || user.status === 'suspended' || isTenantInactive) {
       throw new AppError(
-        'This account is currently deactivated. Please contact the administrator to reactivate your access.',
+        'This client store account is currently deactivated or suspended by the Product Administrator.',
         403
       );
     }
