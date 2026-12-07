@@ -5,7 +5,20 @@ export class ItemService {
     static getItems(tenantId, filters) {
         let items = db.get('items') || [];
         if (tenantId !== 'ALL') {
-            items = items.filter((i) => !i.tenantId || i.tenantId === tenantId || (tenantId === 'TENANT-POOJA-02' && i.tenantId === 'CLI-1001'));
+            const seen = new Set();
+            items = items.filter((i) => {
+                const matches = !i.tenantId ||
+                    i.tenantId === tenantId ||
+                    ((tenantId === 'CLI-1001' || tenantId === 'TENANT-POOJA-02') &&
+                        (i.tenantId === 'CLI-1001' || i.tenantId === 'TENANT-POOJA-02'));
+                if (!matches)
+                    return false;
+                const key = i.sku || i.name;
+                if (seen.has(key))
+                    return false;
+                seen.add(key);
+                return true;
+            });
         }
         if (filters?.category && filters.category !== 'all') {
             items = items.filter((i) => i.category === filters.category);
@@ -323,7 +336,9 @@ export class ItemService {
         return { success: true, message: `Kit ${id} deleted.` };
     }
     static getStockLogs(tenantId) {
-        const logs = db.get('stockLogs');
-        return tenantId === 'ALL' ? logs : logs.filter((l) => l.tenantId === tenantId);
+        const logs = db.get('stockLogs') || [];
+        return tenantId === 'ALL'
+            ? logs
+            : logs.filter((l) => l.tenantId === tenantId || ((tenantId === 'CLI-1001' || tenantId === 'TENANT-POOJA-02') && (l.tenantId === 'CLI-1001' || l.tenantId === 'TENANT-POOJA-02')));
     }
 }

@@ -9,11 +9,11 @@ import { SEED_ROLES } from '../models/initialSeed.js';
  * Helper to extract tenant ID from request headers or auth
  */
 const getTenantId = (req: Request): string => {
-  return (
-    (req.headers['x-tenant-id'] as string) ||
-    (req as any).user?.tenantId ||
-    'CLI-1001'
-  );
+  const user = (req as any).user;
+  if (user?.role === 'product_admin') {
+    return (req.headers['x-tenant-id'] as string) || user.tenantId || 'ALL';
+  }
+  return user?.tenantId || (req.headers['x-tenant-id'] as string) || 'CLI-1001';
 };
 
 export const getRoles = async (req: Request, res: Response) => {
@@ -26,11 +26,11 @@ export const getRoles = async (req: Request, res: Response) => {
     if (isPostgresActive()) {
       const pool = getPostgresPool();
 
-      // Check if roles exist in PostgreSQL for this tenant
-      const checkRes = await pool.query(
-        'SELECT * FROM roles WHERE tenant_id = $1 OR tenant_id IS NULL ORDER BY created_at ASC',
-        [tenantId]
-      );
+      // Check if roles exist in PostgreSQL strictly for this tenant
+      const checkRes =
+        tenantId === 'ALL'
+          ? await pool.query('SELECT * FROM roles ORDER BY created_at ASC')
+          : await pool.query('SELECT * FROM roles WHERE tenant_id = $1 ORDER BY created_at ASC', [tenantId]);
 
       roles = checkRes.rows.map((r: any) => ({
         id: r.id,
@@ -44,12 +44,13 @@ export const getRoles = async (req: Request, res: Response) => {
 
       // Compute dynamic user counts for each role from users in PostgreSQL
       try {
-        const usersCountRes = await pool.query(
-          `SELECT role_id, role, role_name, COUNT(*) as cnt FROM users 
-           WHERE tenant_id = $1 OR tenant_id IS NULL OR $1 = 'CLI-1001'
-           GROUP BY role_id, role, role_name`,
-          [tenantId]
-        );
+        const usersCountRes =
+          tenantId === 'ALL'
+            ? await pool.query(`SELECT role_id, role, role_name, COUNT(*) as cnt FROM users GROUP BY role_id, role, role_name`)
+            : await pool.query(
+                `SELECT role_id, role, role_name, COUNT(*) as cnt FROM users WHERE tenant_id = $1 GROUP BY role_id, role, role_name`,
+                [tenantId]
+              );
         const countMap: Record<string, number> = {};
         for (const row of usersCountRes.rows) {
           if (row.role_id) {
@@ -68,9 +69,15 @@ export const getRoles = async (req: Request, res: Response) => {
         console.warn('[RoleController] Failed to calculate dynamic user count from Postgres:', cntErr);
       }
     } else {
-      // Fallback: Local database storage
-      roles = (db.get('roles') || []).map((r) => ({ ...r }));
-      const users = db.get('users') || [];
+      // Fallback: Local database storage filtered strictly by tenantId
+      roles = (db.get('roles') || [])
+        .filter((r: any) =>
+          tenantId === 'ALL' || (r.tenantId ? r.tenantId === tenantId : tenantId === 'CLI-1001')
+        )
+        .map((r) => ({ ...r }));
+      const users = (db.get('users') || []).filter(
+        (u) => tenantId === 'ALL' || u.tenantId === tenantId
+      );
       const roleCountMap: Record<string, number> = {};
       users.forEach((u) => {
         const rId = u.roleId || (u.role === 'owner' ? 'role-owner' : 'role-sales-purchases');
@@ -78,7 +85,7 @@ export const getRoles = async (req: Request, res: Response) => {
       });
       roles = roles.map((r) => ({
         ...r,
-        userCount: roleCountMap[r.id] !== undefined ? roleCountMap[r.id] : (r.userCount || 0),
+        userCount: roleCountMap[r.id] || 0,
       }));
     }
 
@@ -155,8 +162,9 @@ export const createRole = async (req: Request, res: Response) => {
       ? id.trim()
       : `role-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
-    const newRole: RoleRecord = {
+    const newRole: RoleRecord & { tenantId?: string } = {
       id: roleId,
+      tenantId,
       name: name.trim(),
       description: description?.trim() || '',
       userCount: 0,

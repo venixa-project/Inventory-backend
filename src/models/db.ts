@@ -1,4 +1,5 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { ENV } from '../config/env.js';
 import { isPostgresActive, getPostgresPool } from './postgres.js';
@@ -47,6 +48,7 @@ import {
   SEED_PURCHASE_RETURNS,
   SEED_CONTRA_OFFSETS,
   SEED_BILLS,
+  SEED_PAYMENT_REQUESTS,
   SEED_SALES_ORDERS,
   SEED_PACKAGES,
   SEED_CHALLANS,
@@ -88,9 +90,35 @@ export interface DatabaseSchema {
 class DatabaseService {
   private data: DatabaseSchema;
   private isDirty = false;
+  private localDbPath = path.join(os.tmpdir(), 'venixa-local-db.json');
 
   constructor() {
-    this.data = this.getDefaultData();
+    this.data = this.loadFromDisk();
+  }
+
+  private loadFromDisk(): DatabaseSchema {
+    const defaults = this.getDefaultData();
+    if (ENV.ENABLE_POSTGRES) {
+      return defaults;
+    }
+    try {
+      if (fs.existsSync(this.localDbPath)) {
+        const raw = fs.readFileSync(this.localDbPath, 'utf-8');
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          const cleanedItems = Array.isArray(parsed.items)
+            ? parsed.items.filter((it: any) => {
+                const idStr = String(it?.id || '');
+                return !/^(PRESET-|item-1794391262877-|pj-|ph-|gr-|hw-|ret-)/i.test(idStr);
+              })
+            : defaults.items;
+          return { ...defaults, ...parsed, items: cleanedItems };
+        }
+      }
+    } catch {
+      // fallback to defaults
+    }
+    return defaults;
   }
 
   private getDefaultData(): DatabaseSchema {
@@ -104,7 +132,7 @@ class DatabaseService {
       shopSettings: {
         'CLI-1001': { ...SEED_SHOP_SETTINGS },
       },
-      items: [...SEED_ITEMS],
+      items: [],
       kits: [...SEED_KITS],
       customers: [...SEED_CUSTOMERS],
       suppliers: [...SEED_SUPPLIERS],
@@ -126,9 +154,14 @@ class DatabaseService {
     };
   }
 
-  private saveToDisk(_dataToSave?: DatabaseSchema) {
-    // PostgreSQL is the sole, persistent database storage engine.
-    // No mock JSON or disk files are created or maintained.
+  private saveToDisk(dataToSave?: DatabaseSchema) {
+    if (!ENV.ENABLE_POSTGRES && !isPostgresActive()) {
+      try {
+        fs.writeFileSync(this.localDbPath, JSON.stringify(dataToSave || this.data), 'utf-8');
+      } catch {
+        // non-blocking persistence
+      }
+    }
     this.isDirty = false;
   }
 

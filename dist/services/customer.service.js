@@ -5,7 +5,19 @@ export class CustomerService {
     static getCustomers(tenantId, filters) {
         let customers = db.get('customers');
         if (tenantId !== 'ALL') {
-            customers = customers.filter((c) => c.tenantId === tenantId);
+            const seen = new Set();
+            customers = customers.filter((c) => {
+                const matches = c.tenantId === tenantId ||
+                    ((tenantId === 'CLI-1001' || tenantId === 'TENANT-POOJA-02') &&
+                        (c.tenantId === 'CLI-1001' || c.tenantId === 'TENANT-POOJA-02'));
+                if (!matches)
+                    return false;
+                const key = c.phone || c.name;
+                if (seen.has(key))
+                    return false;
+                seen.add(key);
+                return true;
+            });
         }
         if (filters?.search) {
             const q = filters.search.toLowerCase().trim();

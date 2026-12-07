@@ -1,5 +1,6 @@
 import { db } from '../models/db.js';
 import { AppError } from '../middlewares/error.middleware.js';
+import { PostgresSync } from '../models/postgresSync.js';
 import { SalesReturn, SalesReturnLine, StockLog } from '../types/index.js';
 
 export class SalesReturnService {
@@ -84,15 +85,21 @@ export class SalesReturnService {
     let itemsUpdated = false;
 
     for (const line of newReturn.lines) {
+      const lineNameLower = (line.itemName || '').trim().toLowerCase();
       const itIdx = items.findIndex(
-        (it) => it.id === line.itemId || it.name.toLowerCase() === line.itemName.toLowerCase()
+        (it) =>
+          (tenantId === 'ALL' || it.tenantId === tenantId || ((tenantId === 'CLI-1001' || tenantId === 'TENANT-POOJA-02') && (it.tenantId === 'CLI-1001' || it.tenantId === 'TENANT-POOJA-02'))) &&
+          (it.id === line.itemId || (lineNameLower !== '' && (it.name || '').trim().toLowerCase() === lineNameLower))
       );
 
       if (itIdx !== -1) {
         const item = items[itIdx];
-        if (line.condition === 'resaleable') {
-          item.stock = (item.stock || 0) + Number(line.qty);
+        const isDamaged = line.condition === 'damaged' || (line.condition as string) === 'scrap';
+        if (!isDamaged) {
+          item.stock = Number(((item.stock || 0) + Number(line.qty || 0)).toFixed(4));
+          item.updatedAt = new Date().toISOString();
           itemsUpdated = true;
+          PostgresSync.syncItem(item);
 
           const log: StockLog = {
             id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,

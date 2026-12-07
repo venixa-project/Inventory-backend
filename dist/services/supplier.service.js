@@ -5,8 +5,22 @@ import { CustomerService } from './customer.service.js';
 import { PostgresSync } from '../models/postgresSync.js';
 export class SupplierService {
     static getSuppliers(tenantId) {
-        const suppliers = db.get('suppliers');
-        return tenantId === 'ALL' ? suppliers : suppliers.filter((s) => s.tenantId === tenantId);
+        const suppliers = db.get('suppliers') || [];
+        if (tenantId === 'ALL')
+            return suppliers;
+        const seen = new Set();
+        return suppliers.filter((s) => {
+            const matches = s.tenantId === tenantId ||
+                ((tenantId === 'CLI-1001' || tenantId === 'TENANT-POOJA-02') &&
+                    (s.tenantId === 'CLI-1001' || s.tenantId === 'TENANT-POOJA-02'));
+            if (!matches)
+                return false;
+            const key = s.phone || s.name;
+            if (seen.has(key))
+                return false;
+            seen.add(key);
+            return true;
+        });
     }
     static getSupplierById(tenantId, id) {
         const suppliers = db.get('suppliers');
@@ -61,9 +75,11 @@ export class SupplierService {
     }
     // Purchase Orders
     static getPurchaseOrders(tenantId, supplierId) {
-        let pos = db.get('purchaseOrders');
+        let pos = db.get('purchaseOrders') || [];
         if (tenantId !== 'ALL') {
-            pos = pos.filter((p) => p.tenantId === tenantId);
+            pos = pos.filter((p) => p.tenantId === tenantId ||
+                ((tenantId === 'CLI-1001' || tenantId === 'TENANT-POOJA-02') &&
+                    (p.tenantId === 'CLI-1001' || p.tenantId === 'TENANT-POOJA-02')));
         }
         if (supplierId) {
             pos = pos.filter((p) => p.supplierId === supplierId);
