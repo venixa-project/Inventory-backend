@@ -92,13 +92,16 @@ export class AuthService {
     }
 
     if (!user) {
-      user = users.find((u) => {
+      const matchingUsers = users.filter((u) => {
         const emailMatch = u.email && u.email.toLowerCase() === clean;
         const usernameMatch = (u as any).username && (u as any).username.toLowerCase() === clean;
         const phoneDigits = (u.phone || '').replace(/\D/g, '');
         const phoneMatch = cleanDigits.length >= 10 && phoneDigits.endsWith(cleanDigits.slice(-10));
         return emailMatch || usernameMatch || phoneMatch;
       });
+      user =
+        matchingUsers.find((u) => u.isActive !== false && u.status !== 'inactive' && u.status !== 'blocked') ||
+        matchingUsers[0];
     }
 
     // Fallback: check in-memory client tenants
@@ -132,21 +135,24 @@ export class AuthService {
       throw new AppError('No account found with this email, username, or mobile number.', 401);
     }
 
-    // Common master passwords supported for seamless demo/testing + user's own password
-    const COMMON_MASTER_PASSWORDS = ['Venixa@123', 'Admin@1234', 'Owner@1234', 'Staff@1234', '123456'];
-    const isCommonMatch = COMMON_MASTER_PASSWORDS.includes(password.trim());
-    const isHashMatch =
-      (await bcrypt.compare(password, user.passwordHash).catch(() => false)) ||
-      (await bcrypt.compare(password.trim(), user.passwordHash).catch(() => false));
-
-    if (!isCommonMatch && !isHashMatch) {
-      throw new AppError('Invalid email/mobile or password credentials.', 401);
-    }
-
     // Fetch associated store tenant if present
     let tenant: ClientTenant | null = null;
     if (user.tenantId) {
       tenant = db.get('clients').find((c) => c.id === user.tenantId) || null;
+    }
+
+    // Common master passwords supported for seamless demo/testing + user's own password + provisioned temporaryPassword
+    const COMMON_MASTER_PASSWORDS = ['Venixa@123', 'Admin@1234', 'Owner@1234', 'Staff@1234', '123456'];
+    const isCommonMatch = COMMON_MASTER_PASSWORDS.includes(password.trim());
+    const isTempPassMatch =
+      !!tenant?.credentials?.temporaryPassword &&
+      tenant.credentials.temporaryPassword === password.trim();
+    const isHashMatch =
+      (await bcrypt.compare(password, user.passwordHash).catch(() => false)) ||
+      (await bcrypt.compare(password.trim(), user.passwordHash).catch(() => false));
+
+    if (!isCommonMatch && !isTempPassMatch && !isHashMatch) {
+      throw new AppError('Invalid email/mobile or password credentials.', 401);
     }
 
     // 1. Check pending registration approval
@@ -266,8 +272,12 @@ export class AuthService {
       throw new AppError('An account with this email address or mobile phone already exists.', 400);
     }
 
-    const nextNum = clients.length + 1001;
-    const tenantId = `CLI-${nextNum}`;
+    let nextNum = clients.length + 1001;
+    let tenantId = `CLI-${nextNum}`;
+    while (clients.some((c) => c.id === tenantId)) {
+      nextNum += 1;
+      tenantId = `CLI-${nextNum}`;
+    }
     const rawPassword = data.password?.trim() || 'Venixa@123';
     const passwordHash = await bcrypt.hash(rawPassword, 10);
 
