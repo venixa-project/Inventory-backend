@@ -1,0 +1,154 @@
+[
+  {
+    "id": "fest-navratri-2026",
+    "tenant_id": "CLI-1001",
+    "name": "Navratri & Dussehra Mahotsav",
+    "description": "9-day festive surge for pooja samagri, akhand deepam, havan herbs, ghee & camphor",
+    "approx_date": "2026-10-11",
+    "start_date": "2026-10-05",
+    "end_date": "2026-10-21",
+    "prep_start_date": "2026-09-25",
+    "sales_peak_date": "2026-10-12",
+    "historical_compare_year": 2025,
+    "status": "active",
+    "suggested_tags": [
+      "Navratri",
+      "Dussehra",
+      "Havan",
+      "Abhishekam",
+      "Daily Pooja"
+    ],
+    "buffer_multiplier": "2.20",
+    "selected_product_ids": [],
+    "custom_targets": {},
+    "scenario": "expected",
+    "created_at": "2026-11-23T10:46:40.797Z",
+    "updated_at": "2026-11-23T10:46:40.797Z"
+  },
+  {
+    "id": "fest-diwali-2026",
+    "tenant_id": "CLI-1001",
+    "name": "Diwali & Dhanteras Grand Festive",
+    "description": "Peak annual surge for brass diyas, pure cow ghee, camphor, incense & gift hampers",
+    "approx_date": "2026-11-08",
+    "start_date": "2026-11-01",
+    "end_date": "2026-11-12",
+    "prep_start_date": "2026-10-15",
+    "sales_peak_date": "2026-11-08",
+    "historical_compare_year": 2025,
+    "status": "active",
+    "suggested_tags": [
+      "Diwali",
+      "Dhanteras",
+      "Lakshmi Pooja",
+      "Lighting"
+    ],
+    "buffer_multiplier": "2.50",
+    "selected_product_ids": [],
+    "custom_targets": {},
+    "scenario": "expected",
+    "created_at": "2026-11-23T10:46:41.056Z",
+    "updated_at": "2026-11-23T10:46:41.056Z"
+  },
+  {
+    "id": "fest-karthika-2026",
+    "tenant_id": "CLI-1001",
+    "name": "Karthika Masam Deepotsavam",
+    "description": "Month-long demand for sesame oil, cow ghee, wicks, 365 wicks & clay deepams",
+    "approx_date": "2026-11-20",
+    "start_date": "2026-02-18",
+    "end_date": "2026-12-14",
+    "prep_start_date": "2026-11-01",
+    "sales_peak_date": "2026-11-25",
+    "historical_compare_year": 2025,
+    "status": "active",
+    "suggested_tags": [
+      "Karthika Masam",
+      "Deepam",
+      "Abhishekam",
+      "Temple Essentials"
+    ],
+    "buffer_multiplier": "1.80",
+    "selected_product_ids": [],
+    "custom_targets": {},
+    "scenario": "expected",
+    "created_at": "2026-11-23T10:46:41.322Z",
+    "updated_at": "2026-11-23T11:32:00.010Z"
+  },
+  {
+    "id": "fest-974637",
+    "tenant_id": "TENANT-POOJA-02",
+    "name": "Ugadi",
+    "description": "",
+    "approx_date": "2026-11-25",
+    "start_date": "2026-11-25",
+    "end_date": "2027-01-01",
+    "prep_start_date": "2026-11-25",
+    "sales_peak_date": "2026-12-02",
+    "historical_compare_year": 2025,
+    "status": "active",
+    "suggested_tags": [
+      "Daily Pooja",
+      "Festive"
+    ],
+    "buffer_multiplier": "2.00",
+    "selected_product_ids": [],
+    "custom_targets": {
+      "PRD-KUM-017930": 10,
+      "PRD-KUM-373554": 10
+    },
+    "scenario": "expected",
+    "created_at": "2026-11-25T10:36:14.671Z",
+    "updated_at": "2026-11-25T12:02:47.696Z"
+  },
+  {
+    "id": "fest-058096",
+    "tenant_id": "TENANT-POOJA-02",
+    "name": "vinyaka chavati ",
+    "description": "",
+    "approx_date": "2026-11-25",
+    "start_date": "2026-11-25",
+    "end_date": "2026-12-09",
+    "prep_start_date": "2026-11-25",
+    "sales_peak_date": "2026-12-02",
+    "historical_compare_year": 2025,
+    "status": "active",
+    "suggested_tags": [
+      "Daily Pooja",
+      "Festive"
+    ],
+    "buffer_multiplier": "2.00",
+    "selected_product_ids": [],
+    "custom_targets": {
+      "PRD-KUM-373554": 0
+    },
+    "scenario": "expected",
+    "created_at": "2026-11-25T12:17:38.184Z",
+    "updated_at": "2026-11-25T12:24:43.466Z"
+  },
+  {
+    "id": "fest-ganesh-2026",
+    "tenant_id": "CLI-1001",
+    "name": "Ganesh Chaturthi Utsav",
+    "description": "Clay Ganesha essentials, modak samagri, red vastram, dharba & floral scents",
+    "approx_date": "2026-09-14",
+    "start_date": "2026-09-08",
+    "end_date": "2026-09-22",
+    "prep_start_date": "2026-08-25",
+    "sales_peak_date": "2026-09-14",
+    "historical_compare_year": 2025,
+    "status": "active",
+    "suggested_tags": [
+      "Ganesh Chaturthi",
+      "Modak",
+      "Daily Pooja",
+      "Murti Essentials"
+    ],
+    "buffer_multiplier": "2.00",
+    "selected_product_ids": [],
+    "custom_targets": {},
+    "scenario": "expected",
+    "created_at": "2026-11-23T10:46:41.554Z",
+    "updated_at": "2026-12-07T10:11:30.324Z"
+  }
+]

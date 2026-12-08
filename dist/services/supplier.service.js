@@ -3,6 +3,7 @@ import { AppError } from '../middlewares/error.middleware.js';
 import { ItemService } from './item.service.js';
 import { CustomerService } from './customer.service.js';
 import { PostgresSync } from '../models/postgresSync.js';
+import { validateVendorName, validateVendorCompanyName, validateVendorPhone, validateVendorGstin, validateVendorEmail, validateVendorBankAccount, validateVendorIfsc, validateVendorUpi, } from '../utils/vendorValidation.js';
 export class SupplierService {
     static getSuppliers(tenantId) {
         const suppliers = db.get('suppliers') || [];
@@ -30,7 +31,58 @@ export class SupplierService {
         }
         return sup;
     }
+    static validateSupplierFields(data, requirePrimary) {
+        if (requirePrimary || data.name !== undefined) {
+            const nameCheck = validateVendorName(data.name || '');
+            if (!nameCheck.isValid) {
+                throw new AppError(nameCheck.message, 400);
+            }
+        }
+        if (requirePrimary || data.phone !== undefined) {
+            const phoneCheck = validateVendorPhone(data.phone || '', data.country || 'IN');
+            if (!phoneCheck.isValid) {
+                throw new AppError(phoneCheck.message, 400);
+            }
+        }
+        if (data.companyName !== undefined) {
+            const companyCheck = validateVendorCompanyName(data.companyName);
+            if (!companyCheck.isValid) {
+                throw new AppError(companyCheck.message, 400);
+            }
+        }
+        if (data.gstin !== undefined) {
+            const gstinCheck = validateVendorGstin(data.gstin, data.country || 'IN');
+            if (!gstinCheck.isValid) {
+                throw new AppError(gstinCheck.message, 400);
+            }
+        }
+        if (data.email !== undefined) {
+            const emailCheck = validateVendorEmail(data.email);
+            if (!emailCheck.isValid) {
+                throw new AppError(emailCheck.message, 400);
+            }
+        }
+        if (data.bankAccountNumber !== undefined) {
+            const bankCheck = validateVendorBankAccount(data.bankAccountNumber);
+            if (!bankCheck.isValid) {
+                throw new AppError(bankCheck.message, 400);
+            }
+        }
+        if (data.ifscCode !== undefined) {
+            const ifscCheck = validateVendorIfsc(data.ifscCode);
+            if (!ifscCheck.isValid) {
+                throw new AppError(ifscCheck.message, 400);
+            }
+        }
+        if (data.upiId !== undefined) {
+            const upiCheck = validateVendorUpi(data.upiId);
+            if (!upiCheck.isValid) {
+                throw new AppError(upiCheck.message, 400);
+            }
+        }
+    }
     static createSupplier(tenantId, data) {
+        this.validateSupplierFields(data, true);
         const suppliers = db.get('suppliers');
         const resolvedId = data.id || `sup-${Date.now().toString().slice(-6)}`;
         // Idempotency check
@@ -68,6 +120,10 @@ export class SupplierService {
             ...updates,
             updatedAt: new Date().toISOString(),
         };
+        this.validateSupplierFields({
+            ...updates,
+            country: updates.country ?? suppliers[index].country,
+        }, false);
         suppliers[index] = updated;
         db.set('suppliers', suppliers);
         PostgresSync.syncSupplier(updated);

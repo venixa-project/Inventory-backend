@@ -19,33 +19,33 @@ const server = app.listen(primaryPort, '0.0.0.0', async () => {
     }
     console.log(`=======================================================`);
 });
+const extraServers = [];
+function bindSecondaryPort(port, label) {
+    const extraServer = app.listen(port, '0.0.0.0', () => {
+        console.log(`🚀 ${label} listener active`);
+    });
+    // listen() emits EADDRINUSE asynchronously on 'error', which try/catch cannot intercept
+    extraServer.on('error', (err) => {
+        console.warn(`⚠️ [Startup] Optional port ${port} unavailable (${err.code || err.message}); continuing on primary port ${primaryPort}`);
+    });
+    extraServers.push(extraServer);
+}
 // Dual-port binding: Ensure port 8080 is always actively listening for Railway edge routing
 if (primaryPort !== 8080) {
-    try {
-        app.listen(8080, '0.0.0.0', () => {
-            console.log('🚀 Railway edge port 8080 listener active');
-        });
-    }
-    catch { }
+    bindSecondaryPort(8080, 'Railway edge port 8080');
 }
 if (primaryPort !== 5000) {
-    try {
-        app.listen(5000, '0.0.0.0', () => {
-            console.log('🚀 Port 5000 listener active');
-        });
-    }
-    catch { }
+    bindSecondaryPort(5000, 'Port 5000');
 }
 // Graceful shutdown
-process.on('SIGTERM', () => {
-    console.log('SIGTERM signal received: closing HTTP server');
+function shutdown(signal) {
+    console.log(`${signal} signal received: closing HTTP server`);
+    for (const extraServer of extraServers) {
+        extraServer.close();
+    }
     server.close(() => {
         console.log('HTTP server closed');
     });
-});
-process.on('SIGINT', () => {
-    console.log('SIGINT signal received: closing HTTP server');
-    server.close(() => {
-        console.log('HTTP server closed');
-    });
-});
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

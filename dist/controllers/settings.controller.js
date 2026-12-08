@@ -18,6 +18,38 @@ export class SettingsController {
             next(err);
         }
     }
+    static getDomainPricing(req, res, next) {
+        try {
+            const pricing = SettingsService.getDomainPricing(req.tenantId);
+            res.json({ success: true, data: pricing });
+        }
+        catch (err) {
+            next(err);
+        }
+    }
+    static async createDomainAddonOrder(req, res, next) {
+        try {
+            const { domains, bundleAll } = req.body || {};
+            const order = await SettingsService.createDomainAddonOrder(req.tenantId, Array.isArray(domains) ? domains : [], Boolean(bundleAll));
+            res.json({ success: true, data: order });
+        }
+        catch (err) {
+            next(err);
+        }
+    }
+    static async verifyDomainAddonPayment(req, res, next) {
+        try {
+            const settings = await SettingsService.verifyDomainAddonPayment(req.tenantId, req.body || {});
+            res.json({
+                success: true,
+                message: 'Business domain(s) unlocked and enabled successfully!',
+                data: settings,
+            });
+        }
+        catch (err) {
+            next(err);
+        }
+    }
     static getPlatformIntegrations(_req, res, next) {
         try {
             const integrations = SettingsService.getPlatformIntegrations();

@@ -15,7 +15,7 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
 DO $$ BEGIN
-    CREATE TYPE business_type_enum AS ENUM ('pooja', 'pharmacy', 'grocery', 'hardware', 'retail_general');
+    CREATE TYPE business_type_enum AS ENUM ('pooja', 'pharmacy', 'grocery', 'hardware', 'apparel', 'retail_general');
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
@@ -674,4 +674,92 @@ CREATE TABLE IF NOT EXISTS festivals (
 );
 
 CREATE INDEX IF NOT EXISTS idx_festivals_tenant ON festivals(tenant_id);
+
+-- -----------------------------------------------------------------------------
+-- 21. SALES RETURNS, PAYMENT REQUESTS, BANK SETTLEMENTS & EXTRA COLUMNS
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS sales_returns (
+    id VARCHAR(100) PRIMARY KEY,
+    tenant_id VARCHAR(50) NOT NULL DEFAULT 'CLI-1001',
+    return_number VARCHAR(100) NOT NULL,
+    bill_id VARCHAR(100),
+    bill_number VARCHAR(100),
+    sales_order_id VARCHAR(100),
+    sales_order_number VARCHAR(100),
+    customer_id VARCHAR(100),
+    customer_name VARCHAR(255) NOT NULL,
+    customer_phone VARCHAR(50),
+    date VARCHAR(50) NOT NULL,
+    lines JSONB NOT NULL DEFAULT '[]'::jsonb,
+    subtotal NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+    gst NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+    total_amount NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+    refund_mode VARCHAR(50) NOT NULL DEFAULT 'Cash',
+    refund_status VARCHAR(50) NOT NULL DEFAULT 'Completed',
+    status VARCHAR(50) NOT NULL DEFAULT 'Completed',
+    store_credit_voucher_code VARCHAR(100),
+    notes TEXT,
+    processed_by VARCHAR(150),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_sales_returns_tenant ON sales_returns(tenant_id);
+
+CREATE TABLE IF NOT EXISTS payment_requests (
+    id VARCHAR(100) PRIMARY KEY,
+    tenant_id VARCHAR(50) NOT NULL DEFAULT 'CLI-1001',
+    order_number VARCHAR(100) NOT NULL,
+    amount NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+    user_id VARCHAR(100) NOT NULL,
+    user_name VARCHAR(255) NOT NULL,
+    user_phone VARCHAR(50),
+    user_email VARCHAR(255),
+    user_role VARCHAR(50),
+    sender_name VARCHAR(255) NOT NULL,
+    vpa VARCHAR(150) NOT NULL,
+    payee_name VARCHAR(255) NOT NULL,
+    status VARCHAR(50) NOT NULL DEFAULT 'Pending',
+    paid_at TIMESTAMPTZ,
+    utr VARCHAR(150),
+    items JSONB DEFAULT '[]'::jsonb,
+    subtotal NUMERIC(12, 2),
+    tax NUMERIC(12, 2),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_payment_requests_tenant ON payment_requests(tenant_id);
+
+CREATE TABLE IF NOT EXISTS bank_settlements (
+    id VARCHAR(100) PRIMARY KEY,
+    tenant_id VARCHAR(50),
+    payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE kits ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+ALTER TABLE users ADD COLUMN IF NOT EXISTS status VARCHAR(50) DEFAULT 'active';
+ALTER TABLE shop_settings ADD COLUMN IF NOT EXISTS shop_name_hi VARCHAR(255);
+ALTER TABLE shop_settings ADD COLUMN IF NOT EXISTS shop_name_te VARCHAR(255);
+ALTER TABLE shop_settings ADD COLUMN IF NOT EXISTS receipt_type VARCHAR(20) DEFAULT '80mm';
+ALTER TABLE shop_settings ADD COLUMN IF NOT EXISTS enable_voice_assist BOOLEAN DEFAULT FALSE;
+ALTER TABLE shop_settings ADD COLUMN IF NOT EXISTS enable_sound_effects BOOLEAN DEFAULT TRUE;
+ALTER TABLE shop_settings ADD COLUMN IF NOT EXISTS payload JSONB DEFAULT '{}'::jsonb;
+ALTER TABLE platform_integrations ADD COLUMN IF NOT EXISTS payload JSONB DEFAULT '{}'::jsonb;
+
+-- -----------------------------------------------------------------------------
+-- 22. MULTI-DOMAIN ADDON ORDERS (RAZORPAY PAYMENTS)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS domain_addon_orders (
+    id VARCHAR(100) PRIMARY KEY,
+    tenant_id VARCHAR(50) NOT NULL,
+    razorpay_order_id VARCHAR(120) UNIQUE NOT NULL,
+    razorpay_payment_id VARCHAR(120),
+    domains JSONB NOT NULL DEFAULT '[]'::jsonb,
+    amount_paise INT NOT NULL DEFAULT 0,
+    currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+    status VARCHAR(30) NOT NULL DEFAULT 'pending',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    paid_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_domain_addon_orders_tenant ON domain_addon_orders(tenant_id);
+
 

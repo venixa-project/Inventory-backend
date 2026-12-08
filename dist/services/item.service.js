@@ -1,19 +1,29 @@
 import { db } from '../models/db.js';
 import { AppError } from '../middlewares/error.middleware.js';
 import { PostgresSync } from '../models/postgresSync.js';
+import { validateProductName, validateProductBarcode } from '../utils/productValidation.js';
 export class ItemService {
+    static tenantMatches(itemTenantId, tenantId) {
+        if (tenantId === 'ALL')
+            return true;
+        if (!itemTenantId)
+            return false;
+        if (itemTenantId === tenantId)
+            return true;
+        if ((tenantId === 'CLI-1001' || tenantId === 'TENANT-POOJA-02') &&
+            (itemTenantId === 'CLI-1001' || itemTenantId === 'TENANT-POOJA-02')) {
+            return true;
+        }
+        return false;
+    }
     static getItems(tenantId, filters) {
         let items = db.get('items') || [];
         if (tenantId !== 'ALL') {
             const seen = new Set();
             items = items.filter((i) => {
-                const matches = !i.tenantId ||
-                    i.tenantId === tenantId ||
-                    ((tenantId === 'CLI-1001' || tenantId === 'TENANT-POOJA-02') &&
-                        (i.tenantId === 'CLI-1001' || i.tenantId === 'TENANT-POOJA-02'));
-                if (!matches)
+                if (!this.tenantMatches(i.tenantId, tenantId))
                     return false;
-                const key = i.sku || i.name;
+                const key = i.id || i.sku || i.name;
                 if (seen.has(key))
                     return false;
                 seen.add(key);
@@ -41,7 +51,7 @@ export class ItemService {
     }
     static getItemById(tenantId, id) {
         const items = db.get('items');
-        const item = items.find((i) => (tenantId === 'ALL' || i.tenantId === tenantId) && i.id === id);
+        const item = items.find((i) => this.tenantMatches(i.tenantId, tenantId) && i.id === id);
         if (!item) {
             throw new AppError(`Item '${id}' not found.`, 404);
         }
@@ -64,6 +74,14 @@ export class ItemService {
         return item || null;
     }
     static createItem(tenantId, data) {
+        const nameCheck = validateProductName(data.name || '');
+        if (!nameCheck.isValid) {
+            throw new AppError(nameCheck.message, 400);
+        }
+        const barcodeCheck = validateProductBarcode(data.barcode || '');
+        if (!barcodeCheck.isValid) {
+            throw new AppError(barcodeCheck.message, 400);
+        }
         const items = db.get('items');
         // Auto-generate clean category code (e.g. GRO, PHA, POO, ELE, FAS, GEN)
         const catCode = (data.category || 'GEN')
@@ -177,11 +195,37 @@ export class ItemService {
     }
     static updateItem(tenantId, id, updates) {
         const items = db.get('items');
-        const index = items.findIndex((i) => (tenantId === 'ALL' || i.tenantId === tenantId) && i.id === id);
+        const index = items.findIndex((i) => this.tenantMatches(i.tenantId, tenantId) && i.id === id);
         if (index === -1) {
             throw new AppError(`Item '${id}' not found.`, 404);
         }
         const updatesClean = { ...updates };
+        // Never allow client updates to overwrite primary id or tenantId
+        delete updatesClean.id;
+        delete updatesClean.tenantId;
+        if (updatesClean.hsn !== undefined && updatesClean.hsnCode === undefined) {
+            updatesClean.hsnCode = String(updatesClean.hsn || '').trim();
+        }
+        if (updatesClean.lowStockAlert !== undefined && updatesClean.reorderLevel === undefined) {
+            updatesClean.reorderLevel = Number(updatesClean.lowStockAlert) || 0;
+        }
+        if (updatesClean.reorderLevel !== undefined && updatesClean.minStockAlert === undefined) {
+            updatesClean.minStockAlert = Number(updatesClean.reorderLevel) || 0;
+        }
+        if (updatesClean.name !== undefined) {
+            const nameCheck = validateProductName(updatesClean.name);
+            if (!nameCheck.isValid) {
+                throw new AppError(nameCheck.message, 400);
+            }
+            updatesClean.name = updatesClean.name.trim();
+        }
+        if (updatesClean.barcode !== undefined) {
+            const barcodeCheck = validateProductBarcode(updatesClean.barcode);
+            if (!barcodeCheck.isValid) {
+                throw new AppError(barcodeCheck.message, 400);
+            }
+            updatesClean.barcode = updatesClean.barcode.trim();
+        }
         if (updatesClean.sellingPrice !== undefined) {
             updatesClean.sellingPrice = Number(updatesClean.sellingPrice) >= 0 ? Number(updatesClean.sellingPrice) : 0;
         }
@@ -203,7 +247,7 @@ export class ItemService {
     }
     static deleteItem(tenantId, id) {
         const items = db.get('items');
-        const filtered = items.filter((i) => !((tenantId === 'ALL' || i.tenantId === tenantId) && i.id === id));
+        const filtered = items.filter((i) => !(this.tenantMatches(i.tenantId, tenantId) && i.id === id));
         if (filtered.length === items.length) {
             throw new AppError(`Item '${id}' not found.`, 404);
         }

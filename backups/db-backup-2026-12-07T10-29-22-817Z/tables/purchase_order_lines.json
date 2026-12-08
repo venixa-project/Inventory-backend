@@ -1,0 +1,202 @@
+[
+  {
+    "id": 43,
+    "po_id": "PO-2026-101",
+    "item_id": "PRD-GRO-20001",
+    "qty": "20.0000",
+    "cost_price": "340.00",
+    "total_cost": "7140.00"
+  },
+  {
+    "id": 44,
+    "po_id": "PO-2026-101",
+    "item_id": "PRD-GRO-20002",
+    "qty": "40.0000",
+    "cost_price": "122.00",
+    "total_cost": "5124.00"
+  },
+  {
+    "id": 45,
+    "po_id": "PO-2026-101",
+    "item_id": "PRD-GRO-20003",
+    "qty": "15.0000",
+    "cost_price": "360.00",
+    "total_cost": "5670.00"
+  },
+  {
+    "id": 46,
+    "po_id": "PO-2026-101",
+    "item_id": "PRD-GRO-20004",
+    "qty": "80.0000",
+    "cost_price": "21.00",
+    "total_cost": "1764.00"
+  },
+  {
+    "id": 47,
+    "po_id": "PO-2026-101",
+    "item_id": "PRD-GRO-20005",
+    "qty": "24.0000",
+    "cost_price": "205.00",
+    "total_cost": "5102.00"
+  },
+  {
+    "id": 48,
+    "po_id": "PO-2026-102",
+    "item_id": "PRD-POO-10001",
+    "qty": "30.0000",
+    "cost_price": "110.00",
+    "total_cost": "3894.00"
+  },
+  {
+    "id": 49,
+    "po_id": "PO-2026-102",
+    "item_id": "PRD-POO-10002",
+    "qty": "50.0000",
+    "cost_price": "75.00",
+    "total_cost": "4200.00"
+  },
+  {
+    "id": 50,
+    "po_id": "PO-2026-102",
+    "item_id": "PRD-POO-10004",
+    "qty": "25.0000",
+    "cost_price": "90.00",
+    "total_cost": "2520.00"
+  },
+  {
+    "id": 51,
+    "po_id": "PO-2026-102",
+    "item_id": "PRD-POO-10005",
+    "qty": "15.0000",
+    "cost_price": "260.00",
+    "total_cost": "4786.00"
+  },
+  {
+    "id": 52,
+    "po_id": "PO-2026-103",
+    "item_id": "PRD-PHA-30001",
+    "qty": "60.0000",
+    "cost_price": "22.00",
+    "total_cost": "1478.40"
+  },
+  {
+    "id": 53,
+    "po_id": "PO-2026-103",
+    "item_id": "PRD-PHA-30002",
+    "qty": "25.0000",
+    "cost_price": "155.00",
+    "total_cost": "4340.00"
+  },
+  {
+    "id": 54,
+    "po_id": "PO-2026-103",
+    "item_id": "PRD-PHA-30003",
+    "qty": "45.0000",
+    "cost_price": "23.00",
+    "total_cost": "1159.20"
+  },
+  {
+    "id": 55,
+    "po_id": "PO-2026-103",
+    "item_id": "PRD-PHA-30004",
+    "qty": "30.0000",
+    "cost_price": "105.00",
+    "total_cost": "3528.00"
+  },
+  {
+    "id": 56,
+    "po_id": "PO-2026-103",
+    "item_id": "PRD-PHA-30005",
+    "qty": "45.0000",
+    "cost_price": "152.00",
+    "total_cost": "8244.40"
+  },
+  {
+    "id": 57,
+    "po_id": "PO-2026-104",
+    "item_id": "PRD-ELE-40001",
+    "qty": "40.0000",
+    "cost_price": "95.00",
+    "total_cost": "4484.00"
+  },
+  {
+    "id": 58,
+    "po_id": "PO-2026-104",
+    "item_id": "PRD-ELE-40002",
+    "qty": "20.0000",
+    "cost_price": "210.00",
+    "total_cost": "4956.00"
+  },
+  {
+    "id": 59,
+    "po_id": "PO-2026-104",
+    "item_id": "PRD-ELE-40003",
+    "qty": "15.0000",
+    "cost_price": "340.00",
+    "total_cost": "6018.00"
+  },
+  {
+    "id": 60,
+    "po_id": "PO-2026-104",
+    "item_id": "PRD-ELE-40004",
+    "qty": "3.0000",
+    "cost_price": "1650.00",
+    "total_cost": "5841.00"
+  },
+  {
+    "id": 61,
+    "po_id": "PO-2026-105",
+    "item_id": "PRD-FAS-50001",
+    "qty": "20.0000",
+    "cost_price": "480.00",
+    "total_cost": "10080.00"
+  },
+  {
+    "id": 62,
+    "po_id": "PO-2026-105",
+    "item_id": "PRD-FAS-50002",
+    "qty": "8.0000",
+    "cost_price": "1950.00",
+    "total_cost": "17472.00"
+  },
+  {
+    "id": 63,
+    "po_id": "PO-2026-105",
+    "item_id": "PRD-FAS-50003",
+    "qty": "6.0000",
+    "cost_price": "750.00",
+    "total_cost": "5040.00"
+  },
+  {
+    "id": 64,
+    "po_id": "po-1795005668221",
+    "item_id": "item-1794391262878-15-l5ng",
+    "qty": "10.0000",
+    "cost_price": "32.00",
+    "total_cost": "0.00"
+  },
+  {
+    "id": 65,
+    "po_id": "po-1795005668221",
+    "item_id": "item-1794391262878-15-l5ng",
+    "qty": "10.0000",
+    "cost_price": "32.00",
+    "total_cost": "0.00"
+  },
+  {
+    "id": 66,
+    "po_id": "po-1795005668221",
+    "item_id": "item-1794391262878-15-l5ng",
+    "qty": "10.0000",
+    "cost_price": "32.00",
+    "total_cost": "0.00"
+  },
+  {
+    "id": 67,
+    "po_id": "po-1795005668221",
+    "item_id": "item-1794391262878-15-l5ng",
+    "qty": "10.0000",
+    "cost_price": "32.00",
+    "total_cost": "0.00"
+  }
+]

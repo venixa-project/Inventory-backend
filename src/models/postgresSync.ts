@@ -1,19 +1,176 @@
-import pkg from 'pg';
 import { getPostgresPool, isPostgresActive } from './postgres.js';
-import type { DatabaseSchema } from './db.js';
 
 /**
  * PostgreSQL Runtime Synchronizer
- * Automatically synchronizes changes to PostgreSQL in Railway when PostgreSQL is active.
- * Never throws or interrupts main flow (resilient background persistence).
+ * Serializes and persists every create, update, and delete directly to PostgreSQL.
  */
 export class PostgresSync {
-  /**
-   * Syncs an item upsert directly to Railway PostgreSQL
-   */
-  public static async syncItem(it: any): Promise<void> {
-    if (!isPostgresActive()) return;
-    try {
+  private static writeQueue: Promise<void> = Promise.resolve();
+
+  private static enqueueWrite(label: string, task: () => Promise<void>): Promise<void> {
+    if (!isPostgresActive()) return Promise.resolve();
+    this.writeQueue = this.writeQueue
+      .then(task)
+      .catch((err: any) => {
+        console.warn(`[PostgresSync] Warning (${label}):`, err?.message || err);
+      });
+    return this.writeQueue;
+  }
+
+  public static flush(): Promise<void> {
+    return this.writeQueue;
+  }
+
+  // ---------------------------------------------------------------------------
+  // CLIENT TENANTS
+  // ---------------------------------------------------------------------------
+  public static syncClientTenant(c: any): Promise<void> {
+    if (!c || !c.id) return Promise.resolve();
+    return this.enqueueWrite(`syncClientTenant:${c.id}`, async () => {
+      const pool = getPostgresPool();
+      const validBiz = ['pooja', 'pharmacy', 'grocery', 'hardware', 'apparel', 'retail_general'].includes(c.businessType)
+        ? c.businessType
+        : 'retail_general';
+      const validTier = ['starter', 'professional', 'enterprise'].includes(c.licenseTier)
+        ? c.licenseTier
+        : 'professional';
+      const validFreq = ['monthly', 'quarterly', 'annual'].includes(c.billingFrequency)
+        ? c.billingFrequency
+        : 'monthly';
+      const validStatus = ['active', 'trial', 'suspended', 'expired'].includes(c.status)
+        ? c.status
+        : 'suspended';
+
+      await pool.query(
+        `INSERT INTO client_tenants (
+          id, business_name, owner_name, email, phone, city, state, address, gstin,
+          business_type, license_tier, billing_frequency, monthly_fee, status,
+          start_date, renewal_date, branches_count, user_count, sku_count,
+          username, temporary_password, tenant_code, login_url, credential_status,
+          password_last_reset, last_login, notes, created_at, updated_at
+        ) VALUES (
+          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,
+          $20,$21,$22,$23,$24,$25,$26,$27,COALESCE($28::timestamptz, NOW()), NOW()
+        )
+        ON CONFLICT (id) DO UPDATE SET
+          business_name = EXCLUDED.business_name,
+          owner_name = EXCLUDED.owner_name,
+          email = EXCLUDED.email,
+          phone = EXCLUDED.phone,
+          city = EXCLUDED.city,
+          state = EXCLUDED.state,
+          address = EXCLUDED.address,
+          gstin = EXCLUDED.gstin,
+          business_type = EXCLUDED.business_type,
+          license_tier = EXCLUDED.license_tier,
+          billing_frequency = EXCLUDED.billing_frequency,
+          monthly_fee = EXCLUDED.monthly_fee,
+          status = EXCLUDED.status,
+          renewal_date = EXCLUDED.renewal_date,
+          branches_count = EXCLUDED.branches_count,
+          user_count = EXCLUDED.user_count,
+          sku_count = EXCLUDED.sku_count,
+          username = EXCLUDED.username,
+          temporary_password = EXCLUDED.temporary_password,
+          credential_status = EXCLUDED.credential_status,
+          password_last_reset = EXCLUDED.password_last_reset,
+          last_login = EXCLUDED.last_login,
+          notes = EXCLUDED.notes,
+          updated_at = NOW()`,
+        [
+          c.id,
+          c.businessName || 'Store',
+          c.ownerName || 'Owner',
+          (c.email || `${c.id}@store.local`).toLowerCase(),
+          c.phone || '',
+          c.city || 'Hyderabad',
+          c.state || 'Telangana',
+          c.address || null,
+          c.gstin || null,
+          validBiz,
+          validTier,
+          validFreq,
+          parseFloat(c.monthlyFee) || 0,
+          validStatus,
+          c.startDate || new Date().toISOString().substring(0, 10),
+          c.renewalDate || new Date(Date.now() + 365 * 86400000).toISOString().substring(0, 10),
+          c.branchesCount || 1,
+          c.userCount || 1,
+          c.skuCount || 0,
+          c.credentials?.username || c.email || c.id,
+          c.credentials?.temporaryPassword || null,
+          c.credentials?.tenantCode || c.id,
+          c.credentials?.loginUrl || '/login',
+          c.credentials?.status || 'provisioned',
+          c.credentials?.passwordLastReset || null,
+          c.credentials?.lastLogin || null,
+          c.notes || null,
+          c.createdAt || null,
+        ]
+      );
+    });
+  }
+
+  public static deleteClientTenant(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteClientTenant:${id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query('DELETE FROM client_tenants WHERE id = $1', [id]);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // SOFTWARE LICENSE SALES
+  // ---------------------------------------------------------------------------
+  public static syncLicenseSale(sale: any): Promise<void> {
+    if (!sale || !sale.id) return Promise.resolve();
+    return this.enqueueWrite(`syncLicenseSale:${sale.id}`, async () => {
+      const pool = getPostgresPool();
+      const validTier = ['starter', 'professional', 'enterprise'].includes(sale.plan)
+        ? sale.plan
+        : 'professional';
+      await pool.query(
+        `INSERT INTO software_license_sales (
+          id, client_id, client_name, invoice_number, date, plan, period,
+          amount, payment_method, status, receipt_pdf_url, created_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,COALESCE($12::timestamptz, NOW()))
+        ON CONFLICT (id) DO UPDATE SET
+          status = EXCLUDED.status,
+          amount = EXCLUDED.amount,
+          payment_method = EXCLUDED.payment_method,
+          receipt_pdf_url = EXCLUDED.receipt_pdf_url`,
+        [
+          sale.id,
+          sale.clientId,
+          sale.clientName || 'Client',
+          sale.invoiceNumber || sale.id,
+          sale.date || new Date().toISOString().substring(0, 10),
+          validTier,
+          sale.period || 'monthly',
+          parseFloat(sale.amount) || 0,
+          sale.paymentMethod || 'Razorpay',
+          sale.status || 'paid',
+          sale.receiptPdfUrl || null,
+          sale.createdAt || null,
+        ]
+      );
+    });
+  }
+
+  public static deleteLicenseSale(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteLicenseSale:${id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query('DELETE FROM software_license_sales WHERE id = $1', [id]);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // ITEMS
+  // ---------------------------------------------------------------------------
+  public static syncItem(it: any): Promise<void> {
+    if (!it || !it.id) return Promise.resolve();
+    return this.enqueueWrite(`syncItem:${it.id}`, async () => {
       const pool = getPostgresPool();
       await pool.query(
         `INSERT INTO items (
@@ -38,24 +195,90 @@ export class PostgresSync {
           notes = EXCLUDED.notes,
           updated_at = NOW()`,
         [
-          it.id, it.tenantId || 'CLI-1001', it.name, it.nameHi || null, it.nameTe || null,
+          it.id, it.tenantId, it.name, it.nameHi || null, it.nameTe || null,
           it.category || 'General', it.sku || null, it.barcode || null, it.hsnCode || null,
           it.costPrice || 0, it.sellingPrice || 0, it.mrp || 0, it.stock || 0,
-          it.minStockAlert || 5, it.unit || 'pc', it.subUnit || 'none', it.subUnitsPerUnit || 1,
+          it.minStockAlert ?? it.reorderLevel ?? 5, it.unit || 'pc', it.subUnit || 'none', it.subUnitsPerUnit || 1,
           it.rackLocation || null, it.isActive ?? true, it.notes || null,
         ]
       );
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to sync item to PostgreSQL:', err.message);
-    }
+    });
   }
 
-  /**
-   * Syncs a bill & its line items to Railway PostgreSQL
-   */
-  public static async syncBill(b: any): Promise<void> {
-    if (!isPostgresActive()) return;
-    try {
+  public static deleteItem(id: string, tenantId?: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteItem:${id}`, async () => {
+      const pool = getPostgresPool();
+      if (tenantId && tenantId !== 'ALL') {
+        await pool.query('DELETE FROM items WHERE id = $1 AND tenant_id = $2', [id, tenantId]);
+      } else {
+        await pool.query('DELETE FROM items WHERE id = $1', [id]);
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // KITS
+  // ---------------------------------------------------------------------------
+  public static syncKit(kit: any): Promise<void> {
+    if (!kit || !kit.id) return Promise.resolve();
+    return this.enqueueWrite(`syncKit:${kit.id}`, async () => {
+      const pool = getPostgresPool();
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          `INSERT INTO kits (id, tenant_id, name, regional_name, price, description, created_at, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7::timestamptz, NOW()), NOW())
+           ON CONFLICT (id) DO UPDATE SET
+             name = EXCLUDED.name,
+             regional_name = EXCLUDED.regional_name,
+             price = EXCLUDED.price,
+             description = EXCLUDED.description,
+             updated_at = NOW()`,
+          [
+            kit.id,
+            kit.tenantId,
+            kit.name,
+            kit.nameHi || null,
+            parseFloat(kit.sellingPrice ?? kit.price) || 0,
+            kit.description || null,
+            kit.createdAt || null,
+          ]
+        );
+        if (Array.isArray(kit.components)) {
+          await client.query('DELETE FROM kit_items WHERE kit_id = $1', [kit.id]);
+          for (const comp of kit.components) {
+            await client.query(
+              `INSERT INTO kit_items (kit_id, item_id, qty, unit) VALUES ($1,$2,$3,$4)`,
+              [kit.id, comp.itemId, parseFloat(comp.qty) || 1, comp.displayUnit || 'pc']
+            );
+          }
+        }
+        await client.query('COMMIT');
+      } catch (e) {
+        await client.query('ROLLBACK');
+        throw e;
+      } finally {
+        client.release();
+      }
+    });
+  }
+
+  public static deleteKit(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteKit:${id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query('DELETE FROM kits WHERE id = $1', [id]);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // BILLS
+  // ---------------------------------------------------------------------------
+  public static syncBill(b: any): Promise<void> {
+    if (!b || !b.id) return Promise.resolve();
+    return this.enqueueWrite(`syncBill:${b.id}`, async () => {
       const pool = getPostgresPool();
       const client = await pool.connect();
       try {
@@ -67,9 +290,10 @@ export class PostgresSync {
           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
           ON CONFLICT (id) DO UPDATE SET
             paid = EXCLUDED.paid,
-            due = EXCLUDED.due`,
+            due = EXCLUDED.due,
+            notes = EXCLUDED.notes`,
           [
-            b.id, b.tenantId || 'CLI-1001', b.billNumber, b.customerId || null,
+            b.id, b.tenantId, b.billNumber, b.customerId || null,
             b.customerName || 'Walk-in', b.customerPhone || null, b.subtotal || 0,
             b.gst || 0, b.discount || 0, b.total || 0, b.roundOff || 0,
             b.paid || 0, b.due || 0, b.paymentMode || 'Cash', b.date || new Date().toISOString(), b.notes || null,
@@ -77,6 +301,7 @@ export class PostgresSync {
         );
 
         if (b.lines && Array.isArray(b.lines)) {
+          await client.query('DELETE FROM bill_lines WHERE bill_id = $1', [b.id]);
           for (const line of b.lines) {
             const itemId = line.referenceId || line.itemId;
             await client.query(
@@ -85,7 +310,7 @@ export class PostgresSync {
               [
                 b.id, itemId || null, line.name || line.itemName || 'Item', line.qty || 1,
                 line.unit || 'pc', line.unitPrice || line.rate || 0, line.gstPercent || 0,
-                line.totalPrice || line.total || 0, line.type || 'item'
+                line.totalPrice || line.total || 0, line.type || 'item',
               ]
             );
           }
@@ -97,22 +322,30 @@ export class PostgresSync {
       } finally {
         client.release();
       }
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to sync bill to PostgreSQL:', err.message);
-    }
+    });
   }
 
-  /**
-   * Syncs a sales order to Railway PostgreSQL
-   */
-  public static async syncSalesOrder(so: any): Promise<void> {
-    if (!isPostgresActive()) return;
-    try {
+  public static deleteBill(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteBill:${id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query('DELETE FROM bills WHERE id = $1', [id]);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // SALES ORDERS & PACKAGES
+  // ---------------------------------------------------------------------------
+  public static syncSalesOrder(so: any): Promise<void> {
+    if (!so || !so.id) return Promise.resolve();
+    return this.enqueueWrite(`syncSalesOrder:${so.id}`, async () => {
       const pool = getPostgresPool();
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
-        const soStatus = so.status === 'Invoiced' ? 'Confirmed' : (['Draft', 'Confirmed', 'Packed', 'Shipped', 'Delivered', 'Cancelled'].includes(so.status) ? so.status : 'Confirmed');
+        const soStatus = ['Draft', 'Confirmed', 'Packed', 'Shipped', 'Delivered', 'Cancelled', 'Invoiced'].includes(so.status)
+          ? so.status
+          : 'Confirmed';
 
         await client.query(
           `INSERT INTO sales_orders (
@@ -123,9 +356,10 @@ export class PostgresSync {
             status = EXCLUDED.status,
             paid_amount = EXCLUDED.paid_amount,
             due_amount = EXCLUDED.due_amount,
-            payment_status = EXCLUDED.payment_status`,
+            payment_status = EXCLUDED.payment_status,
+            notes = EXCLUDED.notes`,
           [
-            so.id, so.tenantId || 'CLI-1001', so.soNumber, so.customerId || null,
+            so.id, so.tenantId, so.soNumber, so.customerId || null,
             so.customerName || 'Customer', so.customerPhone || null, so.date || new Date().toISOString().substring(0, 10),
             so.subtotal || 0, so.total || 0, soStatus,
             so.paidAmount || 0, so.dueAmount || 0, so.paymentStatus || 'Pending',
@@ -134,6 +368,7 @@ export class PostgresSync {
         );
 
         if (so.lines && Array.isArray(so.lines)) {
+          await client.query('DELETE FROM sales_order_lines WHERE so_id = $1', [so.id]);
           for (const line of so.lines) {
             await client.query(
               `INSERT INTO sales_order_lines (so_id, item_id, item_name, qty, rate, amount)
@@ -149,17 +384,61 @@ export class PostgresSync {
       } finally {
         client.release();
       }
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to sync sales order to PostgreSQL:', err.message);
-    }
+    });
   }
 
-  /**
-   * Syncs a delivery challan to Railway PostgreSQL
-   */
-  public static async syncDeliveryChallan(dc: any): Promise<void> {
-    if (!isPostgresActive()) return;
-    try {
+  public static deleteSalesOrder(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteSalesOrder:${id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query('DELETE FROM sales_orders WHERE id = $1', [id]);
+    });
+  }
+
+  public static syncPackage(pkg: any): Promise<void> {
+    if (!pkg || !pkg.id) return Promise.resolve();
+    return this.enqueueWrite(`syncPackage:${pkg.id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query(
+        `INSERT INTO packages (
+          id, tenant_id, package_number, sales_order_id, so_number, customer_name,
+          date, status, carrier, tracking_number, created_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,COALESCE($11::timestamptz, NOW()))
+        ON CONFLICT (id) DO UPDATE SET
+          status = EXCLUDED.status,
+          carrier = EXCLUDED.carrier,
+          tracking_number = EXCLUDED.tracking_number`,
+        [
+          pkg.id,
+          pkg.tenantId,
+          pkg.packageNumber,
+          pkg.salesOrderId,
+          pkg.soNumber || '',
+          pkg.customerName || 'Customer',
+          pkg.date || new Date().toISOString().substring(0, 10),
+          pkg.status || 'Not Shipped',
+          pkg.carrier || '',
+          pkg.trackingNumber || '',
+          pkg.createdAt || null,
+        ]
+      );
+    });
+  }
+
+  public static deletePackage(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deletePackage:${id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query('DELETE FROM packages WHERE id = $1', [id]);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // DELIVERY CHALLANS
+  // ---------------------------------------------------------------------------
+  public static syncDeliveryChallan(dc: any): Promise<void> {
+    if (!dc || !dc.id) return Promise.resolve();
+    return this.enqueueWrite(`syncDeliveryChallan:${dc.id}`, async () => {
       const pool = getPostgresPool();
       await pool.query(
         `INSERT INTO delivery_challans (
@@ -170,70 +449,99 @@ export class PostgresSync {
         ON CONFLICT (id) DO UPDATE SET
           status = EXCLUDED.status,
           transporter_name = EXCLUDED.transporter_name,
-          vehicle_number = EXCLUDED.vehicle_number`,
+          vehicle_number = EXCLUDED.vehicle_number,
+          notes = EXCLUDED.notes`,
         [
-          dc.id, dc.tenantId || 'CLI-1001', dc.challanNumber, dc.customerId || null,
+          dc.id, dc.tenantId, dc.challanNumber, dc.customerId || null,
           dc.customerName || 'Consignee', dc.customerPhone || null, dc.deliveryAddress || null,
           dc.date || new Date().toISOString().substring(0, 10), dc.referenceNumber || null,
           dc.challanType || 'Customer Delivery / Dispatch', dc.transporterName || null,
           dc.vehicleNumber || null, dc.total || 0, dc.status || 'Open', dc.notes || null,
         ]
       );
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to sync delivery challan to PostgreSQL:', err.message);
-    }
+    });
   }
 
-  /**
-   * Syncs a stock log entry to Railway PostgreSQL
-   */
-  public static async syncStockLog(sl: any): Promise<void> {
-    if (!isPostgresActive()) return;
-    try {
+  public static deleteDeliveryChallan(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteDeliveryChallan:${id}`, async () => {
       const pool = getPostgresPool();
-      const validReasons = ['sale', 'purchase', 'return', 'damage', 'manual_add', 'audit_correction', 'festival_kit_assembly', 'pos_void'];
-      const slReason = (sl.reason === 'initial' || !validReasons.includes(sl.reason)) ? 'audit_correction' : sl.reason;
+      await pool.query('DELETE FROM delivery_challans WHERE id = $1', [id]);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // STOCK LOGS
+  // ---------------------------------------------------------------------------
+  public static syncStockLog(sl: any): Promise<void> {
+    if (!sl || !sl.id) return Promise.resolve();
+    return this.enqueueWrite(`syncStockLog:${sl.id}`, async () => {
+      const pool = getPostgresPool();
+      const validReasons = ['sale', 'purchase', 'return', 'damage', 'manual_add', 'audit_correction', 'festival_kit_assembly', 'pos_void', 'initial'];
+      const slReason = validReasons.includes(sl.reason) ? sl.reason : 'audit_correction';
 
       await pool.query(
         `INSERT INTO stock_logs (
           id, tenant_id, item_id, item_name, qty_change, unit, reason, note, date
         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-        ON CONFLICT (id) DO NOTHING`,
+        ON CONFLICT (id) DO UPDATE SET
+          qty_change = EXCLUDED.qty_change,
+          reason = EXCLUDED.reason,
+          note = EXCLUDED.note`,
         [
-          sl.id, sl.tenantId || 'CLI-1001', sl.itemId, sl.itemName,
+          sl.id, sl.tenantId, sl.itemId, sl.itemName,
           sl.qtyChange, sl.unit || 'pc', slReason, sl.note || null,
           sl.date || new Date().toISOString(),
         ]
       );
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to sync stock log to PostgreSQL:', err.message);
-    }
+    });
   }
 
-  /**
-   * Syncs shop settings & branding to Railway PostgreSQL
-   */
-  public static async syncShopSettings(s: any): Promise<void> {
-    if (!isPostgresActive() || !s) return;
-    try {
+  public static deleteStockLog(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteStockLog:${id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query('DELETE FROM stock_logs WHERE id = $1', [id]);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // SHOP SETTINGS & PLATFORM INTEGRATIONS
+  // ---------------------------------------------------------------------------
+  public static syncShopSettings(s: any): Promise<void> {
+    if (!s || !s.tenantId) return Promise.resolve();
+    return this.enqueueWrite(`syncShopSettings:${s.tenantId}`, async () => {
       const pool = getPostgresPool();
       await pool.query(
         `INSERT INTO shop_settings (
-          tenant_id, shop_name, tagline, address, phone, email,
-          gstin, theme, role, receipt_footer_message, auto_round_off, updated_at
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, NOW())
+          tenant_id, shop_name, shop_name_hi, shop_name_te, tagline, address, phone, email,
+          gstin, theme, role, receipt_type, font_size_scale, high_contrast,
+          enable_voice_assist, enable_sound_effects, receipt_footer_message, auto_round_off,
+          payload, updated_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19, NOW())
         ON CONFLICT (tenant_id) DO UPDATE SET
           shop_name = EXCLUDED.shop_name,
+          shop_name_hi = EXCLUDED.shop_name_hi,
+          shop_name_te = EXCLUDED.shop_name_te,
           tagline = EXCLUDED.tagline,
           address = EXCLUDED.address,
           phone = EXCLUDED.phone,
           email = EXCLUDED.email,
           gstin = EXCLUDED.gstin,
+          theme = EXCLUDED.theme,
+          receipt_type = EXCLUDED.receipt_type,
+          font_size_scale = EXCLUDED.font_size_scale,
+          high_contrast = EXCLUDED.high_contrast,
+          enable_voice_assist = EXCLUDED.enable_voice_assist,
+          enable_sound_effects = EXCLUDED.enable_sound_effects,
           receipt_footer_message = EXCLUDED.receipt_footer_message,
+          payload = EXCLUDED.payload,
           updated_at = NOW()`,
         [
-          s.tenantId || 'CLI-1001',
+          s.tenantId,
           s.shopName || 'Store',
+          s.shopNameHi || null,
+          s.shopNameTe || null,
           s.tagline || null,
           s.address || null,
           s.phone || null,
@@ -241,34 +549,101 @@ export class PostgresSync {
           s.gstin || null,
           s.theme || 'light',
           s.role || 'owner',
+          s.receiptType || '80mm',
+          s.fontSizeScale || 'normal',
+          Boolean(s.highContrast),
+          Boolean(s.enableVoiceAssist),
+          s.enableSoundEffects ?? true,
           s.receiptFooterNote || s.receiptFooterMessage || null,
           true,
+          JSON.stringify(s),
         ]
       );
 
-      // Keep client_tenants business_name in sync
-      if (s.shopName && s.tenantId) {
-        await pool.query(
-          `UPDATE client_tenants SET business_name = $1 WHERE id = $2`,
-          [s.shopName, s.tenantId]
-        );
+      if (s.tenantId) {
+        const validBiz = ['pooja', 'pharmacy', 'grocery', 'hardware', 'apparel', 'retail_general'].includes(s.businessType)
+          ? s.businessType
+          : null;
+        if (s.shopName && validBiz) {
+          await pool.query(
+            `UPDATE client_tenants SET business_name = $1, business_type = $2 WHERE id = $3`,
+            [s.shopName, validBiz, s.tenantId]
+          );
+        } else if (s.shopName) {
+          await pool.query(
+            `UPDATE client_tenants SET business_name = $1 WHERE id = $2`,
+            [s.shopName, s.tenantId]
+          );
+        } else if (validBiz) {
+          await pool.query(
+            `UPDATE client_tenants SET business_type = $1 WHERE id = $2`,
+            [validBiz, s.tenantId]
+          );
+        }
       }
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to sync shopSettings to PostgreSQL:', err.message);
-    }
+    });
   }
 
-  /**
-   * Syncs a role upsert to Railway PostgreSQL
-   */
-  public static async syncRole(role: any, tenantId: string = 'CLI-1001'): Promise<void> {
-    if (!isPostgresActive() || !role) return;
-    try {
+  public static syncPlatformIntegrations(p: any): Promise<void> {
+    if (!p) return Promise.resolve();
+    return this.enqueueWrite('syncPlatformIntegrations', async () => {
+      const pool = getPostgresPool();
+      await pool.query(
+        `INSERT INTO platform_integrations (
+          id, thermal_printer_enabled, printer_paper_width, printer_interface,
+          cash_drawer_kick_pulse, payment_soundbox_enabled, soundbox_provider,
+          whatsapp_enabled, whatsapp_provider, whatsapp_api_key,
+          sms_alerts_enabled, sms_gateway, gst_einvoice_enabled, gst_portal_username,
+          eway_bill_enabled, payload, updated_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,NOW())
+        ON CONFLICT (id) DO UPDATE SET
+          thermal_printer_enabled = EXCLUDED.thermal_printer_enabled,
+          printer_paper_width = EXCLUDED.printer_paper_width,
+          printer_interface = EXCLUDED.printer_interface,
+          cash_drawer_kick_pulse = EXCLUDED.cash_drawer_kick_pulse,
+          payment_soundbox_enabled = EXCLUDED.payment_soundbox_enabled,
+          soundbox_provider = EXCLUDED.soundbox_provider,
+          whatsapp_enabled = EXCLUDED.whatsapp_enabled,
+          whatsapp_api_key = EXCLUDED.whatsapp_api_key,
+          sms_alerts_enabled = EXCLUDED.sms_alerts_enabled,
+          gst_einvoice_enabled = EXCLUDED.gst_einvoice_enabled,
+          gst_portal_username = EXCLUDED.gst_portal_username,
+          eway_bill_enabled = EXCLUDED.eway_bill_enabled,
+          payload = EXCLUDED.payload,
+          updated_at = NOW()`,
+        [
+          'platform_global',
+          Boolean(p.thermalPrinterEnabled),
+          p.printerPaperWidth || '80mm',
+          p.printerConnectionType || 'USB',
+          Boolean(p.kickCashDrawer),
+          Boolean(p.soundboxEnabled),
+          p.soundboxProvider || 'PhonePe',
+          Boolean(p.whatsappEnabled),
+          'Meta Cloud API',
+          p.whatsappApiToken || null,
+          Boolean(p.smsGatewayEnabled),
+          'Gateway',
+          Boolean(p.gstVerificationEnabled),
+          p.nicGspUsername || null,
+          Boolean(p.ewayBillEnabled),
+          JSON.stringify(p),
+        ]
+      );
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // ROLES & BRANCHES
+  // ---------------------------------------------------------------------------
+  public static syncRole(role: any, tenantId?: string): Promise<void> {
+    if (!role || !role.id) return Promise.resolve();
+    return this.enqueueWrite(`syncRole:${role.id}`, async () => {
       const pool = getPostgresPool();
       await pool.query(
         `INSERT INTO roles (
           id, tenant_id, name, description, permissions, user_count, created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+        ) VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7::timestamptz, NOW()), NOW())
         ON CONFLICT (id) DO UPDATE SET
           name = EXCLUDED.name,
           description = EXCLUDED.description,
@@ -277,38 +652,32 @@ export class PostgresSync {
           updated_at = NOW()`,
         [
           role.id,
-          role.tenantId || tenantId,
+          role.tenantId || tenantId || 'ALL',
           role.name,
           role.description || '',
           JSON.stringify(role.permissions || {}),
           role.userCount || 0,
-          role.createdAt || new Date().toISOString(),
+          role.createdAt || null,
         ]
       );
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to sync role to PostgreSQL:', err.message);
-    }
+    });
   }
 
-  /**
-   * Deletes a role from Railway PostgreSQL
-   */
-  public static async deleteRole(id: string, tenantId: string = 'CLI-1001'): Promise<void> {
-    if (!isPostgresActive()) return;
-    try {
+  public static deleteRole(id: string, tenantId?: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteRole:${id}`, async () => {
       const pool = getPostgresPool();
-      await pool.query(`DELETE FROM roles WHERE id = $1 AND tenant_id = $2`, [id, tenantId]);
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to delete role from PostgreSQL:', err.message);
-    }
+      if (tenantId && tenantId !== 'ALL') {
+        await pool.query(`DELETE FROM roles WHERE id = $1 AND tenant_id = $2`, [id, tenantId]);
+      } else {
+        await pool.query(`DELETE FROM roles WHERE id = $1`, [id]);
+      }
+    });
   }
 
-  /**
-   * Syncs a branch upsert to Railway PostgreSQL
-   */
-  public static async syncBranch(branch: any, tenantId: string = 'CLI-1001'): Promise<void> {
-    if (!isPostgresActive() || !branch) return;
-    try {
+  public static syncBranch(branch: any, tenantId?: string): Promise<void> {
+    if (!branch || !branch.id) return Promise.resolve();
+    return this.enqueueWrite(`syncBranch:${branch.id}`, async () => {
       const pool = getPostgresPool();
       await pool.query(
         `INSERT INTO branches (
@@ -325,7 +694,7 @@ export class PostgresSync {
           updated_at = NOW()`,
         [
           branch.id,
-          branch.tenantId || tenantId,
+          branch.tenantId || tenantId || 'ALL',
           branch.name,
           branch.code || null,
           branch.group || branch.group_name || 'General',
@@ -335,30 +704,27 @@ export class PostgresSync {
           branch.isActive ?? true,
         ]
       );
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to sync branch to PostgreSQL:', err.message);
-    }
+    });
   }
 
-  /**
-   * Deletes a branch from Railway PostgreSQL
-   */
-  public static async deleteBranch(id: string, tenantId: string = 'CLI-1001'): Promise<void> {
-    if (!isPostgresActive()) return;
-    try {
+  public static deleteBranch(id: string, tenantId?: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteBranch:${id}`, async () => {
       const pool = getPostgresPool();
-      await pool.query(`DELETE FROM branches WHERE id = $1 AND tenant_id = $2`, [id, tenantId]);
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to delete branch from PostgreSQL:', err.message);
-    }
+      if (tenantId && tenantId !== 'ALL') {
+        await pool.query(`DELETE FROM branches WHERE id = $1 AND tenant_id = $2`, [id, tenantId]);
+      } else {
+        await pool.query(`DELETE FROM branches WHERE id = $1`, [id]);
+      }
+    });
   }
 
-  /**
-   * Syncs a user account upsert to Railway PostgreSQL
-   */
-  public static async syncUser(user: any): Promise<void> {
-    if (!isPostgresActive() || !user) return;
-    try {
+  // ---------------------------------------------------------------------------
+  // USERS
+  // ---------------------------------------------------------------------------
+  public static syncUser(user: any): Promise<void> {
+    if (!user || !user.id) return Promise.resolve();
+    return this.enqueueWrite(`syncUser:${user.id}`, async () => {
       const pool = getPostgresPool();
       const validRole = user.role === 'owner' || user.role === 'product_admin' ? user.role : 'staff';
       await pool.query(
@@ -366,7 +732,7 @@ export class PostgresSync {
           id, username, first_name, last_name, name, email, phone,
           role, role_id, role_name, tenant_id, password_hash,
           branches, branches_access, apps, is_active, status, created_by, updated_by, created_at, updated_at
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20, NOW())
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,COALESCE($20::timestamptz, NOW()), NOW())
         ON CONFLICT (id) DO UPDATE SET
           username = COALESCE(EXCLUDED.username, users.username),
           first_name = COALESCE(EXCLUDED.first_name, users.first_name),
@@ -395,57 +761,37 @@ export class PostgresSync {
           user.email || null,
           user.phone || null,
           validRole,
-          user.roleId || user.role_id || 'role-sales-purchases',
-          user.roleName || user.role_name || 'SALES & PURCHASES',
-          user.tenantId || user.tenant_id || 'CLI-1001',
-          user.passwordHash || user.password_hash || '$2a$10$xCqzRglYgJkUWTXgj8//YeiXXCyQbs8v7li8LRTlaf1ZmOOgwT9G6',
+          user.roleId || user.role_id || (validRole === 'owner' ? 'role-owner' : 'role-sales-purchases'),
+          user.roleName || user.role_name || (validRole === 'owner' ? 'Store Owner' : 'SALES & PURCHASES'),
+          user.tenantId || user.tenant_id || null,
+          user.passwordHash || user.password_hash || '',
           JSON.stringify(user.branches || []),
           user.branchesAccess || user.branches_access || 'All Branches',
           JSON.stringify(user.apps || { pos: true, mobile: false, adminPortal: true, inward: false }),
           user.isActive ?? true,
-          user.status || (user.isActive ? 'Active' : 'Inactive'),
+          user.status || (user.isActive ? 'active' : 'inactive'),
           user.createdBy || user.created_by || 'Store Owner',
           user.updatedBy || user.updated_by || null,
-          user.createdAt || new Date().toISOString(),
+          user.createdAt || null,
         ]
       );
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to sync user to PostgreSQL:', err.message);
-    }
+    });
   }
 
-  /**
-   * Deletes a user account from Railway PostgreSQL
-   */
-  public static async deleteUser(id: string): Promise<void> {
-    if (!isPostgresActive()) return;
-    try {
+  public static deleteUser(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteUser:${id}`, async () => {
       const pool = getPostgresPool();
       await pool.query('DELETE FROM users WHERE id = $1', [id]);
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to delete user from PostgreSQL:', err.message);
-    }
+    });
   }
 
-  /**
-   * Deletes an item from Railway PostgreSQL
-   */
-  public static async deleteItem(id: string, tenantId: string = 'CLI-1001'): Promise<void> {
-    if (!isPostgresActive()) return;
-    try {
-      const pool = getPostgresPool();
-      await pool.query('DELETE FROM items WHERE id = $1 AND tenant_id = $2', [id, tenantId]);
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to delete item from PostgreSQL:', err.message);
-    }
-  }
-
-  /**
-   * Syncs a customer upsert to Railway PostgreSQL
-   */
-  public static async syncCustomer(c: any): Promise<void> {
-    if (!isPostgresActive() || !c) return;
-    try {
+  // ---------------------------------------------------------------------------
+  // CUSTOMERS & SUPPLIERS
+  // ---------------------------------------------------------------------------
+  public static syncCustomer(c: any): Promise<void> {
+    if (!c || !c.id) return Promise.resolve();
+    return this.enqueueWrite(`syncCustomer:${c.id}`, async () => {
       const pool = getPostgresPool();
       await pool.query(
         `INSERT INTO customers (
@@ -466,7 +812,7 @@ export class PostgresSync {
           updated_at = NOW()`,
         [
           c.id,
-          c.tenantId || 'CLI-1001',
+          c.tenantId,
           c.name,
           c.phone || '',
           c.email || null,
@@ -480,30 +826,24 @@ export class PostgresSync {
           c.createdAt ? new Date(c.createdAt).toISOString().substring(0, 10) : new Date().toISOString().substring(0, 10),
         ]
       );
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to sync customer to PostgreSQL:', err.message);
-    }
+    });
   }
 
-  /**
-   * Deletes a customer from Railway PostgreSQL
-   */
-  public static async deleteCustomer(id: string, tenantId: string = 'CLI-1001'): Promise<void> {
-    if (!isPostgresActive()) return;
-    try {
+  public static deleteCustomer(id: string, tenantId?: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteCustomer:${id}`, async () => {
       const pool = getPostgresPool();
-      await pool.query('DELETE FROM customers WHERE id = $1 AND tenant_id = $2', [id, tenantId]);
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to delete customer from PostgreSQL:', err.message);
-    }
+      if (tenantId && tenantId !== 'ALL') {
+        await pool.query('DELETE FROM customers WHERE id = $1 AND tenant_id = $2', [id, tenantId]);
+      } else {
+        await pool.query('DELETE FROM customers WHERE id = $1', [id]);
+      }
+    });
   }
 
-  /**
-   * Syncs a supplier / vendor upsert to Railway PostgreSQL
-   */
-  public static async syncSupplier(s: any): Promise<void> {
-    if (!isPostgresActive() || !s) return;
-    try {
+  public static syncSupplier(s: any): Promise<void> {
+    if (!s || !s.id) return Promise.resolve();
+    return this.enqueueWrite(`syncSupplier:${s.id}`, async () => {
       const pool = getPostgresPool();
       await pool.query(
         `INSERT INTO suppliers (
@@ -530,7 +870,7 @@ export class PostgresSync {
           updated_at = NOW()`,
         [
           s.id,
-          s.tenantId || 'CLI-1001',
+          s.tenantId,
           s.name,
           s.companyName || null,
           s.phone || '',
@@ -538,41 +878,38 @@ export class PostgresSync {
           s.address || null,
           s.gstin || null,
           s.bankAccountNumber || null,
-          s.bankIfsc || null,
+          s.ifscCode || s.bankIfsc || null,
           s.bankName || null,
           s.upiId || null,
           s.paymentTerms || 'Net 30',
           Boolean(s.isAlsoCustomer),
           s.linkedCustomerId || null,
           s.contactPerson || null,
-          parseFloat(s.balanceDue) || 0,
+          parseFloat(s.balanceDue ?? s.openingBalance) || 0,
           s.createdAt ? new Date(s.createdAt).toISOString().substring(0, 10) : new Date().toISOString().substring(0, 10),
         ]
       );
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to sync supplier to PostgreSQL:', err.message);
-    }
+    });
   }
 
-  /**
-   * Deletes a supplier from Railway PostgreSQL
-   */
-  public static async deleteSupplier(id: string, tenantId: string = 'CLI-1001'): Promise<void> {
-    if (!isPostgresActive()) return;
-    try {
+  public static deleteSupplier(id: string, tenantId?: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteSupplier:${id}`, async () => {
       const pool = getPostgresPool();
-      await pool.query('DELETE FROM suppliers WHERE id = $1 AND tenant_id = $2', [id, tenantId]);
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to delete supplier from PostgreSQL:', err.message);
-    }
+      if (tenantId && tenantId !== 'ALL') {
+        await pool.query('DELETE FROM suppliers WHERE id = $1 AND tenant_id = $2', [id, tenantId]);
+      } else {
+        await pool.query('DELETE FROM suppliers WHERE id = $1', [id]);
+      }
+    });
   }
 
-  /**
-   * Syncs a purchase order & lines to Railway PostgreSQL
-   */
-  public static async syncPurchaseOrder(po: any): Promise<void> {
-    if (!isPostgresActive() || !po) return;
-    try {
+  // ---------------------------------------------------------------------------
+  // PURCHASE ORDERS, VENDOR PAYMENTS, PURCHASE RETURNS, CONTRA OFFSETS
+  // ---------------------------------------------------------------------------
+  public static syncPurchaseOrder(po: any): Promise<void> {
+    if (!po || !po.id) return Promise.resolve();
+    return this.enqueueWrite(`syncPurchaseOrder:${po.id}`, async () => {
       const pool = getPostgresPool();
       const client = await pool.connect();
       try {
@@ -590,13 +927,14 @@ export class PostgresSync {
             status = EXCLUDED.status,
             stock_inwarded = EXCLUDED.stock_inwarded,
             received_date = EXCLUDED.received_date,
+            payment_status = EXCLUDED.payment_status,
             paid_amount = EXCLUDED.paid_amount,
             due_amount = EXCLUDED.due_amount,
             total_amount = EXCLUDED.total_amount,
             notes = EXCLUDED.notes`,
           [
             po.id,
-            po.tenantId || 'CLI-1001',
+            po.tenantId,
             po.poNumber || `PO-${po.id.slice(-6)}`,
             po.supplierId,
             po.date ? new Date(po.date).toISOString().substring(0, 10) : new Date().toISOString().substring(0, 10),
@@ -612,21 +950,20 @@ export class PostgresSync {
           ]
         );
 
-        if (Array.isArray(po.items)) {
-          await client.query('DELETE FROM purchase_order_lines WHERE po_id = $1', [po.id]);
-          for (const item of po.items) {
-            await client.query(
-              `INSERT INTO purchase_order_lines (po_id, item_id, qty, cost_price, total_cost)
-               VALUES ($1, $2, $3, $4, $5)`,
-              [
-                po.id,
-                item.itemId,
-                parseFloat(item.qty) || 1,
-                parseFloat(item.costPrice) || 0,
-                (parseFloat(item.qty) || 1) * (parseFloat(item.costPrice) || 0),
-              ]
-            );
-          }
+        const poLines = Array.isArray(po.lines) ? po.lines : Array.isArray(po.items) ? po.items : [];
+        await client.query('DELETE FROM purchase_order_lines WHERE po_id = $1', [po.id]);
+        for (const item of poLines) {
+          await client.query(
+            `INSERT INTO purchase_order_lines (po_id, item_id, qty, cost_price, total_cost)
+             VALUES ($1, $2, $3, $4, $5)`,
+            [
+              po.id,
+              item.itemId,
+              parseFloat(item.qty) || 1,
+              parseFloat(item.costPrice) || 0,
+              parseFloat(item.totalCost) || (parseFloat(item.qty) || 1) * (parseFloat(item.costPrice) || 0),
+            ]
+          );
         }
         await client.query('COMMIT');
       } catch (e) {
@@ -635,17 +972,20 @@ export class PostgresSync {
       } finally {
         client.release();
       }
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to sync purchase order to PostgreSQL:', err.message);
-    }
+    });
   }
 
-  /**
-   * Syncs a vendor payment voucher to Railway PostgreSQL
-   */
-  public static async syncVendorPayment(vp: any): Promise<void> {
-    if (!isPostgresActive() || !vp) return;
-    try {
+  public static deletePurchaseOrder(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deletePurchaseOrder:${id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query('DELETE FROM purchase_orders WHERE id = $1', [id]);
+    });
+  }
+
+  public static syncVendorPayment(vp: any): Promise<void> {
+    if (!vp || !vp.id) return Promise.resolve();
+    return this.enqueueWrite(`syncVendorPayment:${vp.id}`, async () => {
       const pool = getPostgresPool();
       await pool.query(
         `INSERT INTO vendor_payments (
@@ -658,7 +998,7 @@ export class PostgresSync {
           note = EXCLUDED.note`,
         [
           vp.id,
-          vp.tenantId || 'CLI-1001',
+          vp.tenantId,
           vp.paymentNumber || `VPAY-${vp.id.slice(-6)}`,
           vp.supplierId,
           vp.supplierName || 'Vendor',
@@ -671,17 +1011,126 @@ export class PostgresSync {
           vp.recordedBy || 'Store Owner',
         ]
       );
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to sync vendor payment to PostgreSQL:', err.message);
-    }
+    });
   }
 
-  /**
-   * Syncs a cash shift to Railway PostgreSQL
-   */
-  public static async syncCashShift(cs: any): Promise<void> {
-    if (!isPostgresActive() || !cs) return;
-    try {
+  public static deleteVendorPayment(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteVendorPayment:${id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query('DELETE FROM vendor_payments WHERE id = $1', [id]);
+    });
+  }
+
+  public static syncPurchaseReturn(pr: any): Promise<void> {
+    if (!pr || !pr.id) return Promise.resolve();
+    return this.enqueueWrite(`syncPurchaseReturn:${pr.id}`, async () => {
+      const pool = getPostgresPool();
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          `INSERT INTO purchase_returns (
+            id, tenant_id, return_number, supplier_id, supplier_name, date,
+            total_amount, status, notes, refund_mode, created_at
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,COALESCE($11::timestamptz, NOW()))
+          ON CONFLICT (id) DO UPDATE SET
+            status = EXCLUDED.status,
+            total_amount = EXCLUDED.total_amount,
+            notes = EXCLUDED.notes`,
+          [
+            pr.id,
+            pr.tenantId,
+            pr.returnNumber,
+            pr.supplierId,
+            pr.supplierName || 'Vendor',
+            pr.date || new Date().toISOString().substring(0, 10),
+            parseFloat(pr.totalAmount) || 0,
+            pr.status || 'Approved',
+            pr.notes || null,
+            pr.refundMode || 'Deduct from Due',
+            pr.createdAt || null,
+          ]
+        );
+        if (Array.isArray(pr.lines)) {
+          await client.query('DELETE FROM purchase_return_lines WHERE return_id = $1', [pr.id]);
+          for (const line of pr.lines) {
+            await client.query(
+              `INSERT INTO purchase_return_lines (return_id, item_id, qty, cost_price, total_amount, reason)
+               VALUES ($1,$2,$3,$4,$5,$6)`,
+              [
+                pr.id,
+                line.itemId,
+                parseFloat(line.qty) || 1,
+                parseFloat(line.costPrice) || 0,
+                parseFloat(line.totalAmount) || 0,
+                line.reason || 'damaged',
+              ]
+            );
+          }
+        }
+        await client.query('COMMIT');
+      } catch (e) {
+        await client.query('ROLLBACK');
+        throw e;
+      } finally {
+        client.release();
+      }
+    });
+  }
+
+  public static deletePurchaseReturn(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deletePurchaseReturn:${id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query('DELETE FROM purchase_returns WHERE id = $1', [id]);
+    });
+  }
+
+  public static syncContraOffset(co: any): Promise<void> {
+    if (!co || !co.id) return Promise.resolve();
+    return this.enqueueWrite(`syncContraOffset:${co.id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query(
+        `INSERT INTO contra_offsets (
+          id, tenant_id, offset_number, date, supplier_id, supplier_name,
+          customer_id, customer_name, offset_amount, note, recorded_by, created_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,COALESCE($12::timestamptz, NOW()))
+        ON CONFLICT (id) DO UPDATE SET
+          offset_amount = EXCLUDED.offset_amount,
+          note = EXCLUDED.note`,
+        [
+          co.id,
+          co.tenantId,
+          co.offsetNumber,
+          co.date || new Date().toISOString().substring(0, 10),
+          co.supplierId,
+          co.supplierName || 'Vendor',
+          co.customerId,
+          co.customerName || 'Customer',
+          parseFloat(co.offsetAmount) || 0,
+          co.note || null,
+          co.recordedBy || 'Store Owner',
+          co.createdAt || null,
+        ]
+      );
+    });
+  }
+
+  public static deleteContraOffset(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteContraOffset:${id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query('DELETE FROM contra_offsets WHERE id = $1', [id]);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // CASH SHIFTS & EXPENSES
+  // ---------------------------------------------------------------------------
+  public static syncCashShift(cs: any): Promise<void> {
+    if (!cs || !cs.id) return Promise.resolve();
+    return this.enqueueWrite(`syncCashShift:${cs.id}`, async () => {
       const pool = getPostgresPool();
       await pool.query(
         `INSERT INTO cash_shifts (
@@ -699,7 +1148,7 @@ export class PostgresSync {
           notes = EXCLUDED.notes`,
         [
           cs.id,
-          cs.tenantId || 'CLI-1001',
+          cs.tenantId,
           cs.date ? new Date(cs.date).toISOString().substring(0, 10) : new Date().toISOString().substring(0, 10),
           cs.openedAt || new Date().toISOString(),
           cs.closedAt || null,
@@ -713,17 +1162,20 @@ export class PostgresSync {
           cs.notes || null,
         ]
       );
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to sync cash shift to PostgreSQL:', err.message);
-    }
+    });
   }
 
-  /**
-   * Syncs a cash drawer expense to Railway PostgreSQL
-   */
-  public static async syncCashExpense(ce: any): Promise<void> {
-    if (!isPostgresActive() || !ce) return;
-    try {
+  public static deleteCashShift(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteCashShift:${id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query('DELETE FROM cash_shifts WHERE id = $1', [id]);
+    });
+  }
+
+  public static syncCashExpense(ce: any): Promise<void> {
+    if (!ce || !ce.id) return Promise.resolve();
+    return this.enqueueWrite(`syncCashExpense:${ce.id}`, async () => {
       const pool = getPostgresPool();
       await pool.query(
         `INSERT INTO cash_expenses (
@@ -734,22 +1186,31 @@ export class PostgresSync {
           note = EXCLUDED.note`,
         [
           ce.id,
-          ce.tenantId || 'CLI-1001',
+          ce.tenantId,
           ce.date || new Date().toISOString(),
-          ce.category || 'General',
+          ce.category || 'Other',
           parseFloat(ce.amount) || 0,
           ce.note || '',
           ce.recordedBy || 'Store Staff',
         ]
       );
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to sync cash expense to PostgreSQL:', err.message);
-    }
+    });
   }
 
-  public static async syncFestival(f: any): Promise<void> {
-    if (!isPostgresActive() || !f || !f.id) return;
-    try {
+  public static deleteCashExpense(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteCashExpense:${id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query('DELETE FROM cash_expenses WHERE id = $1', [id]);
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // FESTIVALS
+  // ---------------------------------------------------------------------------
+  public static syncFestival(f: any): Promise<void> {
+    if (!f || !f.id) return Promise.resolve();
+    return this.enqueueWrite(`syncFestival:${f.id}`, async () => {
       const pool = getPostgresPool();
       await pool.query(
         `INSERT INTO festivals (
@@ -775,7 +1236,7 @@ export class PostgresSync {
           updated_at = NOW()`,
         [
           f.id,
-          f.tenantId || 'CLI-1001',
+          f.tenantId || 'ALL',
           f.name,
           f.description || '',
           f.approxDate || f.startDate || '',
@@ -792,19 +1253,137 @@ export class PostgresSync {
           f.scenario || 'expected',
         ]
       );
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to sync festival to PostgreSQL:', err.message);
-    }
+    });
   }
 
-  public static async deleteFestival(id: string): Promise<void> {
-    if (!isPostgresActive() || !id) return;
-    try {
+  public static deleteFestival(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteFestival:${id}`, async () => {
       const pool = getPostgresPool();
       await pool.query('DELETE FROM festivals WHERE id = $1', [id]);
-    } catch (err: any) {
-      console.warn('[PostgresSync] Warning: Failed to delete festival from PostgreSQL:', err.message);
-    }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // SALES RETURNS, PAYMENT REQUESTS & BANK SETTLEMENTS
+  // ---------------------------------------------------------------------------
+  public static syncSalesReturn(sr: any): Promise<void> {
+    if (!sr || !sr.id) return Promise.resolve();
+    return this.enqueueWrite(`syncSalesReturn:${sr.id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query(
+        `INSERT INTO sales_returns (
+          id, tenant_id, return_number, bill_id, bill_number, sales_order_id,
+          sales_order_number, customer_id, customer_name, customer_phone, date,
+          lines, subtotal, gst, total_amount, refund_mode, refund_status, status,
+          store_credit_voucher_code, notes, processed_by, created_at, updated_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,COALESCE($22::timestamptz, NOW()), NOW())
+        ON CONFLICT (id) DO UPDATE SET
+          status = EXCLUDED.status,
+          refund_status = EXCLUDED.refund_status,
+          notes = EXCLUDED.notes,
+          updated_at = NOW()`,
+        [
+          sr.id,
+          sr.tenantId || 'ALL',
+          sr.returnNumber,
+          sr.billId || null,
+          sr.billNumber || null,
+          sr.salesOrderId || null,
+          sr.salesOrderNumber || null,
+          sr.customerId || null,
+          sr.customerName || 'Walk-in Customer',
+          sr.customerPhone || null,
+          sr.date || new Date().toISOString().substring(0, 10),
+          JSON.stringify(sr.lines || []),
+          parseFloat(sr.subtotal) || 0,
+          parseFloat(sr.gst) || 0,
+          parseFloat(sr.totalAmount) || 0,
+          sr.refundMode || 'Cash',
+          sr.refundStatus || 'Completed',
+          sr.status || 'Completed',
+          sr.storeCreditVoucherCode || null,
+          sr.notes || null,
+          sr.processedBy || null,
+          sr.createdAt || null,
+        ]
+      );
+    });
+  }
+
+  public static deleteSalesReturn(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteSalesReturn:${id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query('DELETE FROM sales_returns WHERE id = $1', [id]);
+    });
+  }
+
+  public static syncPaymentRequest(pr: any): Promise<void> {
+    if (!pr || !pr.id) return Promise.resolve();
+    return this.enqueueWrite(`syncPaymentRequest:${pr.id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query(
+        `INSERT INTO payment_requests (
+          id, tenant_id, order_number, amount, user_id, user_name, user_phone,
+          user_email, user_role, sender_name, vpa, payee_name, status, paid_at,
+          utr, items, subtotal, tax, created_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,COALESCE($19::timestamptz, NOW()))
+        ON CONFLICT (id) DO UPDATE SET
+          status = EXCLUDED.status,
+          paid_at = EXCLUDED.paid_at,
+          utr = EXCLUDED.utr`,
+        [
+          pr.id,
+          pr.tenantId || 'ALL',
+          pr.orderNumber,
+          parseFloat(pr.amount) || 0,
+          pr.userId,
+          pr.userName,
+          pr.userPhone || null,
+          pr.userEmail || null,
+          pr.userRole || null,
+          pr.senderName,
+          pr.vpa,
+          pr.payeeName,
+          pr.status || 'Pending',
+          pr.paidAt || null,
+          pr.utr || null,
+          JSON.stringify(pr.items || []),
+          pr.subtotal !== undefined ? parseFloat(pr.subtotal) : null,
+          pr.tax !== undefined ? parseFloat(pr.tax) : null,
+          pr.createdAt || null,
+        ]
+      );
+    });
+  }
+
+  public static deletePaymentRequest(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deletePaymentRequest:${id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query('DELETE FROM payment_requests WHERE id = $1', [id]);
+    });
+  }
+
+  public static syncBankSettlement(bs: any): Promise<void> {
+    if (!bs || !bs.id) return Promise.resolve();
+    return this.enqueueWrite(`syncBankSettlement:${bs.id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query(
+        `INSERT INTO bank_settlements (id, tenant_id, payload, created_at)
+         VALUES ($1,$2,$3,NOW())
+         ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload`,
+        [bs.id, bs.tenantId || null, JSON.stringify(bs)]
+      );
+    });
+  }
+
+  public static deleteBankSettlement(id: string): Promise<void> {
+    if (!id) return Promise.resolve();
+    return this.enqueueWrite(`deleteBankSettlement:${id}`, async () => {
+      const pool = getPostgresPool();
+      await pool.query('DELETE FROM bank_settlements WHERE id = $1', [id]);
+    });
   }
 }
-

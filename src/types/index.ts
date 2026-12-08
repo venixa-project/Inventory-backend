@@ -628,6 +628,16 @@ export interface CashRegisterShift {
   notes?: string;
 }
 
+export interface DomainAddonRecord {
+  domain: BusinessType;
+  orderId: string;
+  paymentId: string;
+  amountPaid: number;
+  purchasedAt: string;
+  status: 'active' | 'expired';
+  expiresAt?: string;
+}
+
 export interface ShopSettings {
   tenantId: string;
   shopName: string;
@@ -646,6 +656,13 @@ export interface ShopSettings {
   userJoinedDate?: string;
   userQuickPin?: string;
   businessType: BusinessType;
+  enabledBusinessTypes?: BusinessType[];
+  unlockedBusinessTypes?: BusinessType[];
+  freeDomainQuota?: number;
+  domainAddons?: DomainAddonRecord[];
+  drugLicenseNumber?: string;
+  fssaiLicenseNumber?: string;
+  defaultDoctorName?: string;
   tagline: string;
   phone: string;
   address: string;

@@ -1,6 +1,7 @@
 import { db } from '../models/db.js';
 import { AppError } from '../middlewares/error.middleware.js';
 import { PostgresSync } from '../models/postgresSync.js';
+import { validateCustomerName, validateCustomerPhone, validateCustomerEmail, validateCustomerGstin, validateCustomerPincode, } from '../utils/customerValidation.js';
 export class CustomerService {
     static getCustomers(tenantId, filters) {
         let customers = db.get('customers');
@@ -44,12 +45,34 @@ export class CustomerService {
         return customer;
     }
     static createCustomer(tenantId, data) {
+        const checks = [
+            validateCustomerName(data.name || ''),
+            validateCustomerPhone(data.phone || ''),
+            validateCustomerEmail(data.email || ''),
+            validateCustomerGstin(data.gstin || ''),
+            validateCustomerPincode(data.pincode || ''),
+        ];
+        const failed = checks.find((c) => !c.isValid);
+        if (failed) {
+            throw new AppError(failed.message, 400);
+        }
         const customers = db.get('customers');
         const resolvedId = data.id || `cust-${Date.now().toString().slice(-6)}`;
         // Idempotency check
         const existing = customers.find((c) => (tenantId === 'ALL' || c.tenantId === tenantId) && c.id === resolvedId);
         if (existing) {
             return existing;
+        }
+        // Duplicate phone number check within the tenant
+        const normalizePhone = (p) => (p || '').replace(/\D/g, '').slice(-10);
+        const incomingPhone = normalizePhone(data.phone);
+        if (incomingPhone.length === 10) {
+            const duplicate = customers.find((c) => (tenantId === 'ALL' || c.tenantId === tenantId) &&
+                c.id !== resolvedId &&
+                normalizePhone(c.phone) === incomingPhone);
+            if (duplicate) {
+                throw new AppError(`A customer with mobile number "${data.phone}" already exists (${duplicate.name}).`, 409);
+            }
         }
         const newCustomer = {
             ...data,
@@ -69,6 +92,18 @@ export class CustomerService {
         const index = customers.findIndex((c) => (tenantId === 'ALL' || c.tenantId === tenantId) && c.id === id);
         if (index === -1) {
             throw new AppError(`Customer with ID '${id}' not found.`, 404);
+        }
+        if (updates.phone !== undefined) {
+            const normalizePhone = (p) => (p || '').replace(/\D/g, '').slice(-10);
+            const incomingPhone = normalizePhone(updates.phone);
+            if (incomingPhone.length === 10) {
+                const duplicate = customers.find((c) => (tenantId === 'ALL' || c.tenantId === tenantId) &&
+                    c.id !== id &&
+                    normalizePhone(c.phone) === incomingPhone);
+                if (duplicate) {
+                    throw new AppError(`A customer with mobile number "${updates.phone}" already exists (${duplicate.name}).`, 409);
+                }
+            }
         }
         const updated = {
             ...customers[index],

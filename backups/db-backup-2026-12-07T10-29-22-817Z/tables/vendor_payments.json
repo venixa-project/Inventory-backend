@@ -1,0 +1,17 @@
+[
+  {
+    "id": "vpay-1795687299500",
+    "tenant_id": "TENANT-POOJA-02",
+    "payment_number": "VPAY-2026-001",
+    "supplier_id": "sup-1795005663477",
+    "supplier_name": "wertyu",
+    "po_id": null,
+    "date": "2026-11-25T18:30:00.000Z",
+    "amount": "1000.00",
+    "payment_mode": "UPI",
+    "reference_number": null,
+    "note": null,
+    "recorded_by": "Store Staff",
+    "created_at": "2026-11-26T10:01:39.527Z"
+  }
+]

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-export const BusinessTypeSchema = z.enum(['pooja', 'pharmacy', 'grocery', 'hardware', 'retail_general']);
+export const BusinessTypeSchema = z.enum(['pooja', 'pharmacy', 'grocery', 'hardware', 'apparel', 'retail_general']);
 export const LicenseTierSchema = z.enum(['starter', 'professional', 'enterprise']);
 export const ClientStatusSchema = z.enum(['active', 'trial', 'suspended', 'expired']);
 export const BillingFrequencySchema = z.enum(['monthly', 'quarterly', 'annual']);

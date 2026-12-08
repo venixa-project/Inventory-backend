@@ -3,9 +3,11 @@ import bcrypt from 'bcryptjs';
 import { isPostgresActive, getPostgresPool } from '../models/postgres.js';
 import { PostgresSync } from '../models/postgresSync.js';
 const getTenantId = (req) => {
-    return (req.headers['x-tenant-id'] ||
-        req.user?.tenantId ||
-        'CLI-1001');
+    const user = req.user;
+    if (user?.role === 'product_admin') {
+        return req.headers['x-tenant-id'] || user.tenantId || 'ALL';
+    }
+    return user?.tenantId || req.headers['x-tenant-id'] || 'CLI-1001';
 };
 export const getUsers = async (req, res) => {
     try {
@@ -15,9 +17,9 @@ export const getUsers = async (req, res) => {
         let users = [];
         if (isPostgresActive()) {
             const pool = getPostgresPool();
-            const usersRes = await pool.query(`SELECT * FROM users 
-         WHERE tenant_id = $1 OR tenant_id IS NULL OR $1 = 'CLI-1001'
-         ORDER BY created_at ASC`, [tenantId]);
+            const usersRes = tenantId === 'ALL'
+                ? await pool.query(`SELECT * FROM users ORDER BY created_at ASC`)
+                : await pool.query(`SELECT * FROM users WHERE tenant_id = $1 ORDER BY created_at ASC`, [tenantId]);
             users = usersRes.rows.map((r) => ({
                 id: r.id,
                 username: r.username || (r.name ? r.name.toLowerCase().replace(/\s+/g, '.') : 'user'),
@@ -41,11 +43,11 @@ export const getUsers = async (req, res) => {
                 createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
                 updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : new Date().toISOString(),
             }));
-            // Keep in-memory cache synchronized
-            db.set('users', users);
         }
         else {
-            users = (db.get('users') || []).map((u) => ({ ...u }));
+            users = (db.get('users') || [])
+                .filter((u) => tenantId === 'ALL' || u.tenantId === tenantId)
+                .map((u) => ({ ...u }));
         }
         // Dynamic user count calculation per role
         const roleCountMap = {};

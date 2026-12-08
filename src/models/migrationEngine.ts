@@ -54,6 +54,12 @@ export class MigrationEngine {
     const startTime = Date.now();
 
     console.log('[MigrationEngine] 🔄 Synchronizing declarative master schema (schema.sql)...');
+    // Ensure new enum values exist outside transaction block before executing schema.sql
+    try {
+      await client.query(`ALTER TYPE business_type_enum ADD VALUE IF NOT EXISTS 'apparel'`);
+    } catch {
+      // Ignore if enum already has 'apparel' or does not exist yet
+    }
     await client.query('BEGIN');
     try {
       await client.query(sql);

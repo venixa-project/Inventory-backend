@@ -1,0 +1,758 @@
+[
+  {
+    "id": 36,
+    "so_id": "so-1793608404159",
+    "item_id": "PRD-GEN-008338",
+    "item_name": "Pure comphore",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 37,
+    "so_id": "so-1793608404159",
+    "item_id": "PRD-PHA-30004",
+    "item_name": "Volini Pain Relief Gel",
+    "qty": "1.0000",
+    "rate": "145.00",
+    "amount": "162.40"
+  },
+  {
+    "id": 38,
+    "so_id": "so-1793354533095",
+    "item_id": "PRD-GEN-008338",
+    "item_name": "Pure comphore",
+    "qty": "5.0000",
+    "rate": "80.00",
+    "amount": "448.00"
+  },
+  {
+    "id": 39,
+    "so_id": "so-1793354533095",
+    "item_id": "PRD-POO-10005",
+    "item_name": "Handcrafted Pure Brass Puja Bell",
+    "qty": "4.0000",
+    "rate": "399.00",
+    "amount": "1883.28"
+  },
+  {
+    "id": 40,
+    "so_id": "so-1793354533095",
+    "item_id": "PRD-POO-10001",
+    "item_name": "Bhimseni Pure Camphor",
+    "qty": "3.0000",
+    "rate": "160.00",
+    "amount": "566.40"
+  },
+  {
+    "id": 41,
+    "so_id": "so-1793354533095",
+    "item_id": "PRD-GRO-20004",
+    "item_name": "Tata Salt Vacuum Evaporated Iodized",
+    "qty": "6.0000",
+    "rate": "28.00",
+    "amount": "176.40"
+  },
+  {
+    "id": 42,
+    "so_id": "so-1793343538894",
+    "item_id": "PRD-GEN-008338",
+    "item_name": "Pure comphore",
+    "qty": "3.0000",
+    "rate": "80.00",
+    "amount": "268.80"
+  },
+  {
+    "id": 43,
+    "so_id": "so-1793343538894",
+    "item_id": "PRD-GRO-20001",
+    "item_name": "Daawat Rozana Gold Basmati Rice",
+    "qty": "1.0000",
+    "rate": "449.00",
+    "amount": "471.45"
+  },
+  {
+    "id": 44,
+    "so_id": "so-1793343538894",
+    "item_id": "PRD-GRO-20002",
+    "item_name": "Fortune Sunlite Refined Sunflower Oil",
+    "qty": "7.0000",
+    "rate": "150.00",
+    "amount": "1102.50"
+  },
+  {
+    "id": 45,
+    "so_id": "so-1793258043753",
+    "item_id": "PRD-GEN-008338",
+    "item_name": "Pure comphore",
+    "qty": "4.0000",
+    "rate": "80.00",
+    "amount": "358.40"
+  },
+  {
+    "id": 46,
+    "so_id": "so-1793258043753",
+    "item_id": "PRD-POO-10001",
+    "item_name": "Bhimseni Pure Camphor",
+    "qty": "6.0000",
+    "rate": "160.00",
+    "amount": "1132.80"
+  },
+  {
+    "id": 47,
+    "so_id": "so-1793258043753",
+    "item_id": "PRD-GRO-20003",
+    "item_name": "Aashirvaad Shuddh Chakki Atta",
+    "qty": "1.0000",
+    "rate": "440.00",
+    "amount": "462.00"
+  },
+  {
+    "id": 48,
+    "so_id": "so-1793251835767",
+    "item_id": "PRD-GEN-008338",
+    "item_name": "Pure comphore",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 49,
+    "so_id": "so-1793251816824",
+    "item_id": "PRD-GEN-008338",
+    "item_name": "Pure comphore",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 50,
+    "so_id": "so-1793251792010",
+    "item_id": "PRD-GEN-008338",
+    "item_name": "Pure comphore",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 51,
+    "so_id": "so-1793251792010",
+    "item_id": "PRD-POO-10002",
+    "item_name": "Mangaldeep Sandalwood Agarbatti",
+    "qty": "1.0000",
+    "rate": "110.00",
+    "amount": "123.20"
+  },
+  {
+    "id": 52,
+    "so_id": "so-1793251792010",
+    "item_id": "PRD-POO-10002",
+    "item_name": "Mangaldeep Sandalwood Agarbatti",
+    "qty": "1.0000",
+    "rate": "110.00",
+    "amount": "123.20"
+  },
+  {
+    "id": 53,
+    "so_id": "so-1793251180174",
+    "item_id": "PRD-GEN-008338",
+    "item_name": "Pure comphore",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 54,
+    "so_id": "so-1793251180174",
+    "item_id": "PRD-GEN-008338",
+    "item_name": "Pure comphore",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 55,
+    "so_id": "so-1793249231327",
+    "item_id": "PRD-GEN-008338",
+    "item_name": "Pure comphore",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 56,
+    "so_id": "so-1793249120502",
+    "item_id": "PRD-GEN-008338",
+    "item_name": "Pure comphore",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 57,
+    "so_id": "so-1793249085663",
+    "item_id": "PRD-GEN-008338",
+    "item_name": "Pure comphore",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 58,
+    "so_id": "so-1793249085663",
+    "item_id": "PRD-POO-10001",
+    "item_name": "Bhimseni Pure Camphor",
+    "qty": "1.0000",
+    "rate": "160.00",
+    "amount": "188.80"
+  },
+  {
+    "id": 59,
+    "so_id": "so-1793190146098",
+    "item_id": "PRD-POO-10003",
+    "item_name": "Sri Krishna Kumkum & Haldi Roli Set",
+    "qty": "1.0000",
+    "rate": "65.00",
+    "amount": "68.25"
+  },
+  {
+    "id": 60,
+    "so_id": "so-1793190146098",
+    "item_id": "PRD-POO-10002",
+    "item_name": "Mangaldeep Sandalwood Agarbatti",
+    "qty": "1.0000",
+    "rate": "110.00",
+    "amount": "123.20"
+  },
+  {
+    "id": 61,
+    "so_id": "so-1793190146098",
+    "item_id": "PRD-GEN-008338",
+    "item_name": "Pure comphore",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 62,
+    "so_id": "SO-2026-01",
+    "item_id": "PRD-POO-10001",
+    "item_name": "Bhimseni Pure Camphor",
+    "qty": "15.0000",
+    "rate": "150.00",
+    "amount": "2250.00"
+  },
+  {
+    "id": 63,
+    "so_id": "SO-2026-01",
+    "item_id": "PRD-POO-10002",
+    "item_name": "Mangaldeep Sandalwood Agarbatti",
+    "qty": "20.0000",
+    "rate": "100.00",
+    "amount": "2000.00"
+  },
+  {
+    "id": 64,
+    "so_id": "SO-2026-01",
+    "item_id": "PRD-POO-10004",
+    "item_name": "Pure Cow Ghee Diya Wicks",
+    "qty": "10.0000",
+    "rate": "125.00",
+    "amount": "1250.00"
+  },
+  {
+    "id": 65,
+    "so_id": "SO-2026-01",
+    "item_id": "PRD-POO-10005",
+    "item_name": "Handcrafted Pure Brass Puja Bell",
+    "qty": "2.0000",
+    "rate": "380.00",
+    "amount": "760.00"
+  },
+  {
+    "id": 66,
+    "so_id": "SO-2026-02",
+    "item_id": "PRD-GRO-20001",
+    "item_name": "Daawat Rozana Gold Basmati Rice",
+    "qty": "4.0000",
+    "rate": "430.00",
+    "amount": "1720.00"
+  },
+  {
+    "id": 67,
+    "so_id": "SO-2026-02",
+    "item_id": "PRD-GRO-20003",
+    "item_name": "Aashirvaad Shuddh Chakki Atta",
+    "qty": "3.0000",
+    "rate": "420.00",
+    "amount": "1260.00"
+  },
+  {
+    "id": 68,
+    "so_id": "SO-2026-02",
+    "item_id": "PRD-GRO-20002",
+    "item_name": "Fortune Sunlite Refined Sunflower Oil",
+    "qty": "6.0000",
+    "rate": "145.00",
+    "amount": "870.00"
+  },
+  {
+    "id": 69,
+    "so_id": "SO-2026-03",
+    "item_id": "PRD-PHA-30003",
+    "item_name": "Cipla ORS Orange Electrolyte Drink",
+    "qty": "10.0000",
+    "rate": "30.00",
+    "amount": "300.00"
+  },
+  {
+    "id": 70,
+    "so_id": "SO-2026-03",
+    "item_id": "PRD-PHA-30005",
+    "item_name": "Dettol Antiseptic Liquid Disinfectant",
+    "qty": "4.0000",
+    "rate": "190.00",
+    "amount": "760.00"
+  },
+  {
+    "id": 71,
+    "so_id": "SO-2026-03",
+    "item_id": "PRD-PHA-30003",
+    "item_name": "Cipla ORS Orange Electrolyte Drink",
+    "qty": "10.0000",
+    "rate": "30.00",
+    "amount": "300.00"
+  },
+  {
+    "id": 72,
+    "so_id": "SO-2026-03",
+    "item_id": "PRD-PHA-30005",
+    "item_name": "Dettol Antiseptic Liquid Disinfectant",
+    "qty": "4.0000",
+    "rate": "190.00",
+    "amount": "760.00"
+  },
+  {
+    "id": 73,
+    "so_id": "so-1795084191065",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 74,
+    "so_id": "so-1795084089258",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "9.0000",
+    "rate": "80.00",
+    "amount": "806.40"
+  },
+  {
+    "id": 75,
+    "so_id": "so-1795084089258",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "3.0000",
+    "rate": "80.00",
+    "amount": "268.80"
+  },
+  {
+    "id": 76,
+    "so_id": "so-1795084089258",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "4.0000",
+    "rate": "80.00",
+    "amount": "358.40"
+  },
+  {
+    "id": 77,
+    "so_id": "so-1795084089258",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "4.0000",
+    "rate": "80.00",
+    "amount": "358.40"
+  },
+  {
+    "id": 78,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 79,
+    "so_id": "so-1795006287809",
+    "item_id": "item-1794391262878-15-l5ng",
+    "item_name": "Gangajal Sacred Holy Water 500ml",
+    "qty": "1.0000",
+    "rate": "50.00",
+    "amount": "50.00"
+  },
+  {
+    "id": 80,
+    "so_id": "so-1794997996611",
+    "item_id": "item-1794391262878-15-l5ng",
+    "item_name": "Gangajal Sacred Holy Water 500ml",
+    "qty": "2.0000",
+    "rate": "50.00",
+    "amount": "100.00"
+  },
+  {
+    "id": 81,
+    "so_id": "so-1794997996611",
+    "item_id": "item-1794391262878-13-93qy",
+    "item_name": "Long Cotton Wicks (Lambi Batti) Pack 100",
+    "qty": "8.0000",
+    "rate": "35.00",
+    "amount": "294.00"
+  },
+  {
+    "id": 82,
+    "so_id": "so-1794994204900",
+    "item_id": "item-1794391262878-15-l5ng",
+    "item_name": "Gangajal Sacred Holy Water 500ml",
+    "qty": "1.0000",
+    "rate": "50.00",
+    "amount": "50.00"
+  },
+  {
+    "id": 83,
+    "so_id": "so-1794994059032",
+    "item_id": "item-1794391262878-15-l5ng",
+    "item_name": "Gangajal Sacred Holy Water 500ml",
+    "qty": "1.0000",
+    "rate": "50.00",
+    "amount": "50.00"
+  },
+  {
+    "id": 84,
+    "so_id": "so-1794993977232",
+    "item_id": "item-1794391262878-15-l5ng",
+    "item_name": "Gangajal Sacred Holy Water 500ml",
+    "qty": "3.0000",
+    "rate": "50.00",
+    "amount": "150.00"
+  },
+  {
+    "id": 85,
+    "so_id": "so-1794993977232",
+    "item_id": "item-1794391262878-14-53de",
+    "item_name": "Brass Pooja Ghanti (Temple Bell 4-Inch)",
+    "qty": "1.0000",
+    "rate": "220.00",
+    "amount": "259.60"
+  },
+  {
+    "id": 86,
+    "so_id": "so-1795084191065",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 87,
+    "so_id": "so-1795084089258",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "9.0000",
+    "rate": "80.00",
+    "amount": "806.40"
+  },
+  {
+    "id": 88,
+    "so_id": "so-1795084089258",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "3.0000",
+    "rate": "80.00",
+    "amount": "268.80"
+  },
+  {
+    "id": 89,
+    "so_id": "so-1795084089258",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "4.0000",
+    "rate": "80.00",
+    "amount": "358.40"
+  },
+  {
+    "id": 90,
+    "so_id": "so-1795084089258",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "4.0000",
+    "rate": "80.00",
+    "amount": "358.40"
+  },
+  {
+    "id": 91,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 92,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 93,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 94,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 95,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 96,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 97,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 98,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 99,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 100,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 101,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 102,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 103,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 104,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 105,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 106,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 107,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 108,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 109,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 110,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 111,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 112,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 113,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 114,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 115,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 116,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 117,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 118,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  },
+  {
+    "id": 119,
+    "so_id": "so-1795069327306",
+    "item_id": "PRD-ELE-569372",
+    "item_name": "Testing item",
+    "qty": "1.0000",
+    "rate": "80.00",
+    "amount": "89.60"
+  }
+]

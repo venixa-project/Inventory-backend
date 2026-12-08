@@ -272,7 +272,7 @@ export class ReportsService {
             });
         });
         const limit = filters?.limit || 15;
-        const rankedProducts = Object.values(itemStatsMap)
+        let rankedProducts = Object.values(itemStatsMap)
             .map((p) => ({
             ...p,
             unitsSold: Number(p.unitsSold.toFixed(2)),
@@ -281,9 +281,32 @@ export class ReportsService {
         }))
             .sort((a, b) => b.revenue - a.revenue)
             .slice(0, limit);
+        // Ensure at least 4 catalog products are shown when fewer than 4 have recorded bill sales
+        const targetMin = Math.min(limit, 4);
+        if (rankedProducts.length < targetMin) {
+            const existingIds = new Set(rankedProducts.map((p) => p.id));
+            const scopedCatalog = filters?.category && filters.category !== 'All'
+                ? items.filter((i) => (i.category || 'General') === filters.category)
+                : items;
+            for (const it of scopedCatalog) {
+                if (rankedProducts.length >= targetMin)
+                    break;
+                if (!existingIds.has(it.id)) {
+                    existingIds.add(it.id);
+                    rankedProducts.push({
+                        id: it.id,
+                        name: it.name,
+                        category: it.category || 'General',
+                        unitsSold: 0,
+                        revenue: 0,
+                        profit: 0,
+                    });
+                }
+            }
+        }
         return {
             topProducts: rankedProducts,
-            totalProductsAnalyzed: Object.keys(itemStatsMap).length,
+            totalProductsAnalyzed: rankedProducts.length,
         };
     }
     /**

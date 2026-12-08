@@ -3,7 +3,6 @@ import { db } from '../models/db.js';
 import { RoleRecord } from '../types/index.js';
 import { isPostgresActive, getPostgresPool } from '../models/postgres.js';
 import { PostgresSync } from '../models/postgresSync.js';
-import { SEED_ROLES } from '../models/initialSeed.js';
 
 /**
  * Helper to extract tenant ID from request headers or auth

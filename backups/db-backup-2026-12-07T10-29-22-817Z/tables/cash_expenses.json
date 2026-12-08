@@ -1,0 +1,20 @@
+[
+  {
+    "id": "EXP-2026-001",
+    "tenant_id": "CLI-1001",
+    "date": "2026-10-26T04:45:00.000Z",
+    "category": "Tea/Refreshment",
+    "amount": "120.00",
+    "note": "Morning tea and snacks for store staff and unloading helpers",
+    "recorded_by": "Counter Cashier"
+  },
+  {
+    "id": "EXP-2026-002",
+    "tenant_id": "CLI-1001",
+    "date": "2026-10-26T06:00:00.000Z",
+    "category": "Packaging",
+    "amount": "250.00",
+    "note": "Packaging bubble wrap roll and sealing tape for outstation parcels",
+    "recorded_by": "Store Owner"
+  }
+]

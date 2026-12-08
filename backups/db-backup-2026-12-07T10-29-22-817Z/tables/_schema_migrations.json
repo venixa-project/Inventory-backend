@@ -1,0 +1,26 @@
+[
+  {
+    "id": 1,
+    "version": "001_baseline_schema",
+    "name": "001_baseline_schema.sql",
+    "checksum": "0db2800bf1c737dd2b674f7de3d07a84",
+    "applied_at": "2026-11-21T10:56:30.541Z",
+    "execution_time_ms": 531
+  },
+  {
+    "id": 2,
+    "version": "002_create_test_loyalty_rewards",
+    "name": "002_create_test_loyalty_rewards.sql",
+    "checksum": "96f103f11333ccceaf4ce23f59c096d2",
+    "applied_at": "2026-11-21T10:56:31.681Z",
+    "execution_time_ms": 613
+  },
+  {
+    "id": 3,
+    "version": "003_cleanup_test_table",
+    "name": "003_cleanup_test_table.sql",
+    "checksum": "98d14b845e3669796357d74bb58ee7fc",
+    "applied_at": "2026-11-21T10:56:32.866Z",
+    "execution_time_ms": 496
+  }
+]
