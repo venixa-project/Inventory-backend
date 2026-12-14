@@ -4,6 +4,7 @@ import { User } from '../types/index.js';
 import bcrypt from 'bcryptjs';
 import { isPostgresActive, getPostgresPool } from '../models/postgres.js';
 import { PostgresSync } from '../models/postgresSync.js';
+import { getTenantPlanLimits } from '../utils/planLimits.js';
 
 const getTenantId = (req: Request): string => {
   const user = (req as any).user;
@@ -198,24 +199,57 @@ export const createUser = async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, message: 'Username is required' });
     }
 
-    const trimmedUsername = username.trim();
+    let trimmedUsername = (username || `${firstName || ''} ${lastName || ''}` || email || 'user').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanPhoneDigits = String(phone || '').replace(/\D/g, '').slice(-10);
 
     if (isPostgresActive()) {
       const pool = getPostgresPool();
-      const existing = await pool.query(
-        'SELECT id FROM users WHERE LOWER(username) = LOWER($1)',
+      if (cleanEmail) {
+        const dupEmail = await pool.query(
+          'SELECT id FROM users WHERE LOWER(COALESCE(email, \'\')) = $1 LIMIT 1',
+          [cleanEmail]
+        );
+        if (dupEmail.rows.length > 0) {
+          return res.status(409).json({ success: false, message: 'A user with this email address already exists.' });
+        }
+      }
+      if (cleanPhoneDigits.length >= 10) {
+        const dupPhone = await pool.query(
+          `SELECT id FROM users WHERE tenant_id = $1 AND REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g') LIKE '%' || $2 LIMIT 1`,
+          [tenantId, cleanPhoneDigits]
+        );
+        if (dupPhone.rows.length > 0) {
+          return res.status(409).json({ success: false, message: 'A user with this mobile number already exists.' });
+        }
+      }
+      const existingUsername = await pool.query(
+        'SELECT id FROM users WHERE LOWER(username) = LOWER($1) LIMIT 1',
         [trimmedUsername]
       );
-      if (existing.rows.length > 0) {
-        return res.status(409).json({ success: false, message: 'Username already exists' });
+      if (existingUsername.rows.length > 0) {
+        trimmedUsername = `${trimmedUsername}_${Date.now().toString().slice(-4)}`;
       }
     } else {
       const users = db.get('users') || [];
+      if (cleanEmail && users.some((u) => (u.email || '').trim().toLowerCase() === cleanEmail)) {
+        return res.status(409).json({ success: false, message: 'A user with this email address already exists.' });
+      }
+      if (
+        cleanPhoneDigits.length >= 10 &&
+        users.some(
+          (u) =>
+            u.tenantId === tenantId &&
+            (u.phone || '').replace(/\D/g, '').slice(-10) === cleanPhoneDigits
+        )
+      ) {
+        return res.status(409).json({ success: false, message: 'A user with this mobile number already exists.' });
+      }
       const existing = users.find(
         (u) => (u.username || '').toLowerCase() === trimmedUsername.toLowerCase()
       );
       if (existing) {
-        return res.status(409).json({ success: false, message: 'Username already exists' });
+        trimmedUsername = `${trimmedUsername}_${Date.now().toString().slice(-4)}`;
       }
     }
 
@@ -229,6 +263,15 @@ export const createUser = async (req: Request, res: Response) => {
     const systemRole = (roleId === 'role-owner' || (roleName && roleName.toLowerCase().includes('owner')))
       ? 'owner'
       : 'staff';
+
+    // Enforce plan user limit for all accounts (including owner + staff)
+    const planLimits = await getTenantPlanLimits(tenantId);
+    if (planLimits.userLimit < 999 && planLimits.currentStaffCount >= planLimits.userLimit) {
+      return res.status(403).json({
+        success: false,
+        message: `Plan limit reached: ${planLimits.name} allows up to ${planLimits.userLimit} users. Upgrade your plan to add more users.`,
+      });
+    }
 
     const newUser: User = {
       id: newId,

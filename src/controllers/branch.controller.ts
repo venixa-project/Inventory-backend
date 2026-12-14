@@ -3,6 +3,7 @@ import { db } from '../models/db.js';
 import { BranchRecord } from '../types/index.js';
 import { isPostgresActive, getPostgresPool } from '../models/postgres.js';
 import { PostgresSync } from '../models/postgresSync.js';
+import { getTenantPlanLimits } from '../utils/planLimits.js';
 
 const getTenantId = (req: Request): string => {
   return (
@@ -37,7 +38,13 @@ export const getBranches = async (req: Request, res: Response) => {
         isActive: r.is_active ?? true,
       }));
     } else {
-      result = db.get('branches') || [];
+      const allBranches = db.get('branches') || [];
+      result =
+        tenantId === 'ALL'
+          ? allBranches
+          : allBranches.filter((b: any) =>
+              b.tenantId ? b.tenantId === tenantId : (tenantId === 'CLI-1001' || tenantId === 'TENANT-POOJA-02')
+            );
     }
 
     if (search) {
@@ -70,7 +77,15 @@ export const createBranch = async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, message: 'Branch name is required' });
     }
 
-    const newBranch: BranchRecord = {
+    const planLimits = await getTenantPlanLimits(tenantId);
+    if (planLimits.branchLimit < 999 && planLimits.currentBranchCount >= planLimits.branchLimit) {
+      return res.status(403).json({
+        success: false,
+        message: `Plan limit reached: ${planLimits.name} allows up to ${planLimits.branchLimit} physical outlet${planLimits.branchLimit === 1 ? '' : 's'}. Upgrade your plan to add more outlets.`,
+      });
+    }
+
+    const newBranch: BranchRecord & { tenantId?: string } = {
       id: `branch-${Date.now()}`,
       name: name.trim(),
       code: code?.trim() || `BR-${Math.floor(100 + Math.random() * 900)}`,
@@ -79,6 +94,7 @@ export const createBranch = async (req: Request, res: Response) => {
       state: state?.trim() || 'Telangana',
       address: address?.trim() || '',
       isActive: req.body.isActive !== undefined ? Boolean(req.body.isActive) : true,
+      tenantId,
     };
 
     if (isPostgresActive()) {

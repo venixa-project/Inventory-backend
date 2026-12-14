@@ -5,6 +5,7 @@ import { ENV } from '../config/env.js';
 import { AppError } from '../middlewares/error.middleware.js';
 import { User, UserRole, ClientTenant, BusinessType } from '../types/index.js';
 import { isPostgresActive, getPostgresPool } from '../models/postgres.js';
+import { getPlanConfig, getTenantPlanLimits } from '../utils/planLimits.js';
 
 export class AuthService {
   /**
@@ -133,6 +134,89 @@ export class AuthService {
     }
 
     if (!user) {
+      // Fallback: sync newly onboarded store owner from Product Admin backend if not yet in local DB
+      try {
+        const paUrl =
+          process.env.PRODUCT_ADMIN_URL ||
+          'https://product-backend-production-c2cb8790.up.railway.app/api/v1';
+        const resp = await fetch(`${paUrl}/clients`);
+        if (resp.ok) {
+          const json: any = await resp.json().catch(() => null);
+          const remoteClients: any[] = Array.isArray(json?.data) ? json.data : [];
+          const matchedRemote = remoteClients.find((c) => {
+            const emailMatch = c.email && String(c.email).toLowerCase() === clean;
+            const usernameMatch = c.credentials?.username && String(c.credentials.username).toLowerCase() === clean;
+            const phoneDigits = String(c.phone || '').replace(/\D/g, '');
+            const phoneMatch = cleanDigits.length >= 10 && phoneDigits.endsWith(cleanDigits.slice(-10));
+            return emailMatch || usernameMatch || phoneMatch;
+          });
+          if (matchedRemote) {
+            const planCfg = getPlanConfig(matchedRemote.licenseTier);
+            const hasRemoteTempPw = Boolean(matchedRemote.credentials?.temporaryPassword);
+            const rawTempPw = matchedRemote.credentials?.temporaryPassword || password.trim();
+            const pwHash = await bcrypt.hash(rawTempPw, 10);
+            const syncedTenant: ClientTenant = {
+              id: matchedRemote.id,
+              businessName: matchedRemote.businessName || 'Store',
+              ownerName: matchedRemote.ownerName || 'Store Owner',
+              email: String(matchedRemote.email || clean).toLowerCase(),
+              phone: String(matchedRemote.phone || ''),
+              city: matchedRemote.city || 'Hyderabad',
+              state: matchedRemote.state || 'Telangana',
+              address: matchedRemote.address || '',
+              businessType: matchedRemote.businessType || 'retail_general',
+              licenseTier: planCfg.tier,
+              billingFrequency: matchedRemote.billingFrequency === 'annual' ? 'annual' : 'monthly',
+              monthlyFee: Number(matchedRemote.monthlyFee) || planCfg.monthlyFee,
+              status: matchedRemote.status === 'blocked' || matchedRemote.status === 'suspended' ? matchedRemote.status : 'active',
+              startDate: matchedRemote.startDate || new Date().toISOString().split('T')[0],
+              renewalDate: matchedRemote.renewalDate || new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
+              branchesCount: Number(matchedRemote.branchesCount) || planCfg.branchLimit,
+              userCount: Number(matchedRemote.userCount) || planCfg.userLimit,
+              skuCount: 0,
+              credentials: {
+                username: matchedRemote.credentials?.username || String(matchedRemote.email || clean).split('@')[0],
+                temporaryPassword: matchedRemote.credentials?.temporaryPassword || rawTempPw,
+                tenantCode: matchedRemote.id,
+                loginUrl: 'http://localhost:3000/login',
+                status: 'provisioned',
+              },
+              notes: 'Synced from Product Admin',
+              createdAt: matchedRemote.createdAt || new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            };
+            const existingClients = db.get('clients') || [];
+            if (!existingClients.some((c) => c.id === syncedTenant.id)) {
+              db.set('clients', [syncedTenant, ...existingClients]);
+            }
+            const syncedUser: User = {
+              id: `user-${Date.now().toString().slice(-6)}`,
+              name: syncedTenant.ownerName,
+              email: syncedTenant.email,
+              phone: syncedTenant.phone,
+              passwordHash: pwHash,
+              role: 'owner',
+              tenantId: syncedTenant.id,
+              designation: 'Store Administrator',
+              isActive: syncedTenant.status === 'active',
+              status: syncedTenant.status === 'active' ? 'active' : 'inactive',
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            };
+            if (!hasRemoteTempPw) {
+              (syncedUser as any).pendingPasswordSync = true;
+            }
+            const existingUsers = db.get('users') || [];
+            db.set('users', [...existingUsers, syncedUser]);
+            user = syncedUser;
+          }
+        }
+      } catch {
+        // Ignore Product Admin network errors and proceed to normal 401
+      }
+    }
+
+    if (!user) {
       throw new AppError('No account found with this email, username, or mobile number.', 401);
     }
 
@@ -173,19 +257,20 @@ export class AuthService {
       }
     }
 
-    // Common master passwords supported for seamless demo/testing + user's own password + provisioned temporaryPassword
-    const COMMON_MASTER_PASSWORDS = ['Venixa@123', 'Admin@1234', 'Owner@1234', 'Staff@1234', '123456'];
-    const isCommonMatch = COMMON_MASTER_PASSWORDS.includes(password.trim());
+    // Strictly verify the account's own registered/updated password hash (or provisioned temporaryPassword if not reset).
+    const hasResetPassword = Boolean((user as any).passwordResetCompleted);
     const isTempPassMatch =
-      (!!user.temporaryPassword &&
+      !hasResetPassword &&
+      ((!!user.temporaryPassword &&
         (user.temporaryPassword === password || user.temporaryPassword === password.trim())) ||
       (!!tenant?.credentials?.temporaryPassword &&
-        tenant.credentials.temporaryPassword === password.trim());
+        tenant.credentials.temporaryPassword === password.trim()));
     const isHashMatch =
-      (await bcrypt.compare(password, user.passwordHash).catch(() => false)) ||
-      (await bcrypt.compare(password.trim(), user.passwordHash).catch(() => false));
+      Boolean(user.passwordHash) &&
+      ((await bcrypt.compare(password, user.passwordHash).catch(() => false)) ||
+        (await bcrypt.compare(password.trim(), user.passwordHash).catch(() => false)));
 
-    if (!isCommonMatch && !isTempPassMatch && !isHashMatch) {
+    if (!isTempPassMatch && !isHashMatch) {
       throw new AppError('Invalid email/mobile or password credentials.', 401);
     }
 
@@ -287,6 +372,9 @@ export class AuthService {
     address?: string;
     businessType?: BusinessType;
     password?: string;
+    licenseTier?: string;
+    billingFrequency?: 'monthly' | 'annual';
+    tenantId?: string;
   }) {
     if (!data.businessName || !data.ownerName || !data.email || !data.phone) {
       throw new AppError('Business name, owner name, email, and mobile phone are required.', 400);
@@ -307,16 +395,23 @@ export class AuthService {
       throw new AppError('An account with this email address or mobile phone already exists.', 400);
     }
 
-    let nextNum = clients.length + 1001;
-    let tenantId = `CLI-${nextNum}`;
-    while (clients.some((c) => c.id === tenantId)) {
-      nextNum += 1;
+    let tenantId = data.tenantId?.trim() || '';
+    if (!tenantId || clients.some((c) => c.id === tenantId)) {
+      let nextNum = clients.length + 1001;
       tenantId = `CLI-${nextNum}`;
+      while (clients.some((c) => c.id === tenantId)) {
+        nextNum += 1;
+        tenantId = `CLI-${nextNum}`;
+      }
     }
     const rawPassword = data.password?.trim() || 'Venixa@123';
     const passwordHash = await bcrypt.hash(rawPassword, 10);
 
-    // 1. Create Client Tenant in 'pending' approval status
+    const planCfg = getPlanConfig(data.licenseTier);
+    const billingFreq = data.billingFrequency === 'annual' ? 'annual' : 'monthly';
+    const renewalDays = billingFreq === 'annual' ? 365 : 30;
+
+    // 1. Create Client Tenant with selected plan limits
     const newTenant: ClientTenant = {
       id: tenantId,
       businessName: data.businessName.trim(),
@@ -327,14 +422,14 @@ export class AuthService {
       state: data.state?.trim() || 'Telangana',
       address: data.address?.trim() || '',
       businessType: data.businessType || 'retail_general',
-      licenseTier: 'professional',
-      billingFrequency: 'monthly',
-      monthlyFee: 1499,
+      licenseTier: planCfg.tier,
+      billingFrequency: billingFreq,
+      monthlyFee: billingFreq === 'annual' ? planCfg.annualFee : planCfg.monthlyFee,
       status: 'active',
       startDate: new Date().toISOString().split('T')[0],
-      renewalDate: new Date(Date.now() + 365 * 86400000).toISOString().split('T')[0],
-      branchesCount: 1,
-      userCount: 3,
+      renewalDate: new Date(Date.now() + renewalDays * 86400000).toISOString().split('T')[0],
+      branchesCount: planCfg.branchLimit,
+      userCount: planCfg.userLimit,
       skuCount: 0,
       credentials: {
         username: emailLower.split('@')[0],
@@ -485,6 +580,14 @@ export class AuthService {
     const rawPassword = data.password?.trim() || 'Staff@1234';
     const passwordHash = await bcrypt.hash(rawPassword, 10);
     const resolvedTenant = tenantId === 'ALL' ? (data.tenantId || 'CLI-1001') : tenantId;
+
+    const planLimits = await getTenantPlanLimits(resolvedTenant);
+    if (planLimits.userLimit < 999 && planLimits.currentStaffCount >= planLimits.userLimit) {
+      throw new AppError(
+        `Plan limit reached: ${planLimits.name} allows up to ${planLimits.userLimit} staff users. Upgrade your plan to add more staff.`,
+        403
+      );
+    }
 
     const newStaff: User = {
       id: `staff-${Date.now().toString().slice(-6)}`,

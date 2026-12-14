@@ -37,6 +37,23 @@ export class SalesReturnService {
     user?: any
   ): SalesReturn {
     const existingReturns = db.get('salesReturns') || [];
+    if (data.billId || data.billNumber) {
+      const duplicate = existingReturns.find(
+        (r) =>
+          (tenantId === 'ALL' || !r.tenantId || r.tenantId === tenantId) &&
+          r.status !== 'Void' &&
+          ((data.billId && r.billId === data.billId) ||
+            (data.billNumber &&
+              String(r.billNumber || '').trim().toLowerCase() ===
+                String(data.billNumber).trim().toLowerCase()))
+      );
+      if (duplicate) {
+        throw new AppError(
+          `Invoice #${duplicate.billNumber || data.billNumber || data.billId} has already been returned (${duplicate.returnNumber}). Only one return is allowed per bill.`,
+          400
+        );
+      }
+    }
     const count = existingReturns.length + 1;
     const returnNumber = data.returnNumber || `CN-2026-${String(count).padStart(3, '0')}`;
     const id = data.id || `sret-${Date.now()}`;

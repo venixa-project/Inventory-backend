@@ -47,8 +47,12 @@ export class SettingsService {
 
   public static getShopSettings(tenantId: string): ShopSettings {
     const allSettings = db.get('shopSettings') || {};
+    const client = (db.get('clients') || []).find((c) => c.id === tenantId);
+    const fullAddress = client
+      ? [client.address, client.city, client.state].filter(Boolean).join(', ')
+      : '';
+
     if (!allSettings[tenantId]) {
-      const client = (db.get('clients') || []).find((c) => c.id === tenantId);
       const primaryBiz: BusinessType = client?.businessType && ALL_BUSINESS_TYPES.includes(client.businessType)
         ? client.businessType
         : 'retail_general';
@@ -56,8 +60,10 @@ export class SettingsService {
         ...SEED_SHOP_SETTINGS,
         tenantId,
         ...(client?.businessName ? { shopName: client.businessName } : {}),
-        ...(client?.phone ? { phone: client.phone } : {}),
+        ...(client?.phone ? { phone: client.phone, userPhone: client.phone } : {}),
         ...(client?.email ? { userEmail: client.email } : {}),
+        ...(client?.ownerName ? { userName: client.ownerName } : {}),
+        ...(fullAddress ? { address: fullAddress } : {}),
         businessType: primaryBiz,
         enabledBusinessTypes: [primaryBiz],
         unlockedBusinessTypes: [],
@@ -70,7 +76,22 @@ export class SettingsService {
       }
       return fallbackSettings;
     }
-    return this.enrichDomainFields(allSettings[tenantId]);
+
+    const existing = this.enrichDomainFields(allSettings[tenantId]);
+    if (client) {
+      let changed = false;
+      if (!existing.shopName && client.businessName) { existing.shopName = client.businessName; changed = true; }
+      if (!existing.phone && client.phone) { existing.phone = client.phone; changed = true; }
+      if (!existing.address && fullAddress) { existing.address = fullAddress; changed = true; }
+      if (!existing.userName && client.ownerName) { existing.userName = client.ownerName; changed = true; }
+      if (!existing.userPhone && client.phone) { existing.userPhone = client.phone; changed = true; }
+      if (!existing.userEmail && client.email) { existing.userEmail = client.email; changed = true; }
+      if (changed) {
+        allSettings[tenantId] = existing;
+        db.set('shopSettings', allSettings);
+      }
+    }
+    return existing;
   }
 
   public static updateShopSettings(
